@@ -1,8 +1,12 @@
 {
  "title": "Nitro XML Enhancement Proposals",
  "repo": "jgridifier/nitro-xml",
- "updated": "2026-11-25",
+ "updated": "2026-11-29",
  "editions": [
+  {
+   "date": "2026-11-29",
+   "note": "Afternoon edition, three more Strategic bets. (1) Agent suggestions: an AI agent proposes edits that people preview and accept or reject one by one, in place, with no server (#640). (2) Prove Nitro matches Office: recalculation checked against the values Excel saved in the files and rendering against LibreOffice, published with the gaps (#641). (3) Edit together: live co-editing built on the edit journal, with the host app relaying changes (#642). Audit: no new 👍 or 👎 since 11-25; nothing newly shipped. We skipped a formula-depth bet because all 481 catalog functions are already registered."
+  },
   {
    "date": "2026-11-25",
    "note": "Afternoon edition, three more Strategic bets. (1) A lean viewer core per format, so a read-only preview stops downloading Word, PowerPoint, the editor and 481 formula functions before its first paint. (2) Accessibility leadership: zero WCAG 2.2 AA violations in all three apps, a spreadsheet grid screen readers understand, and a published conformance report. Today's demo scan finds 47 critical issues in Excel. (3) A stable 1.0 embedding SDK with no document server, typed commands and events, docs and adapters beyond React. Issues #632–#634. We considered moving rendering off the main thread and dropped it: loading a 1-million-cell sheet in the demo showed no long main-thread tasks. #607 Navigation pane is building again."
@@ -1245,6 +1249,233 @@
    "today_detail_img": "img/docx-replace-today-detail.png",
    "detail_img": "img/docx-replace-mock-detail.png",
    "status_note": "Approved; no open PR. Word-only WIP sits on branch nightly/2026-11-17-find-replace (unverified, idle since 11-18); Excel and PowerPoint still to do."
+  },
+  {
+   "tags": [
+    "Strategic"
+   ],
+   "added": "2026-11-29",
+   "status": "New",
+   "today_label": "TODAY · from code and issues",
+   "today_img": "img/strategic-agent-suggest-today.png",
+   "mock_img": "img/strategic-agent-suggest-mock.png",
+   "today_detail_img": "img/strategic-agent-suggest-today-detail.png",
+   "detail_img": "img/strategic-agent-suggest-mock-detail.png",
+   "thumb_img": "img/strategic-agent-suggest-thumb.png",
+   "id": "strategic-agent-suggest",
+   "app": "Developers · Word · Excel · PowerPoint",
+   "headline": "Let an AI agent suggest edits that people preview and accept or reject one by one, inside the document, with no server",
+   "today_caption": "Today a host app can only call el.applyEdit(spec): the change lands at once and the person must hunt for what moved. There is no preview, no per-change accept or reject, and no record of which edits an agent made. Word redlines already paint deleted and inserted text run together (#628).",
+   "mock_caption": "Mockup: the host chat says \"I suggest 2 changes\"; the workbook paints each old → new value with ✓ and ✕, nothing is applied until the person accepts, and Accept all is one undo step. In Word, accepted edits become real tracked changes.",
+   "why": "Chat apps with an AI agent are where document embedding is going, and that is exactly Jared's host setup: Nitro inside a chat app next to an agent. The agent's job is to change the document; the person's job is to stay in control. Word's Track Changes and Google Docs' Suggesting mode taught everyone the pattern: changes are proposed, shown in place, and accepted or rejected one at a time. Nitro already has the pieces (an edit command surface, an op journal, engine accept/reject for tracked changes, highlights #620 and read-content #630 in the queue) but nothing ties them into a review loop. This bet builds it as a host API: the agent proposes ops, Nitro previews them without touching the file, and the person decides. No server is involved.",
+   "wins": "Host apps that put an AI agent beside the document, Jared's chat embed first. They get a safe, reviewable way to let an agent edit, which is the main objection to agents editing business files. Reviewers win too: every agent change is visible, attributable and reversible. Competing embeds either have no agent hook or need a document server.",
+   "phases": [
+    {
+     "name": "M1 · Preview without committing (about 1–2 weeks)",
+     "ships": "el.suggestEdits(ops) validates the ops, applies them to a scratch copy, returns a diff {cell/range, before, after} and paints it as highlights (builds on #620). The document, dirty flag and undo stack are untouched. Excel first."
+    },
+    {
+     "name": "M2 · Accept and reject (about 2 weeks)",
+     "ships": "A suggestions list with ✓ / ✕ per change plus Accept all / Reject all. Accepting applies the ops as one undo step; nitro-suggestion events report each decision to the host. Conflicts (cell changed since the proposal) are flagged, not applied."
+    },
+    {
+     "name": "M3 · Word as real tracked changes (about 2 weeks)",
+     "ships": "In Word, accepted agent edits are written as tracked changes with an author name, so a colleague can review them in Word. Depends on Track Changes display (#628)."
+    },
+    {
+     "name": "M4 · PowerPoint text and provenance (about 1 week)",
+     "ships": "Slide text suggestions, an author and reason string on every suggestion, and an export of the agent's accepted and rejected edits for the host's audit log."
+    }
+   ],
+   "evidence": [
+    {
+     "text": "Hosts apply edits with applyEdit(spec: string), which returns a Promise and has no preview or dry-run form.",
+     "source": "packages/nitro-xml/loader/index.d.ts (DocumentSession.applyEdit), main 028ebf9"
+    },
+    {
+     "text": "An append-only edit op journal already records ops in the same shape as edits/*.json, for crash recovery. It is the natural source for a per-change diff.",
+     "source": "packages/nitro-xml/loader/lazy/journal.js; docs/adr/0003-editor-architecture.md (#62)"
+    },
+    {
+     "text": "Related proposals in the queue: #620 highlights without changing the file (approved), #630 read-content API for agents, #628 Word Track Changes display. This bet is the review loop on top of them.",
+     "source": "GitHub issues #620, #628, #630"
+    },
+    {
+     "text": "Engine accept/reject for tracked changes exists (closed E3 issue #82), but the viewer paints a redline as run-together text today (\"USD 250,000,000USD 300,000,000\").",
+     "source": "issue #82; proposal #628 (2026-11-25 nightly check)"
+    },
+    {
+     "text": "Word Track Changes and Google Docs Suggesting mode both show proposed edits in place and let a reviewer accept or reject each one.",
+     "source": "Microsoft Word and Google Docs help (public product behavior)"
+    },
+    {
+     "text": "Demand: the host-api batch was requested by Jared for a host that embeds Nitro in a chat app with an AI agent.",
+     "source": "host-api brief (nightly host-api/common.md)"
+    }
+   ],
+   "effort": "L",
+   "effort_note": "Multi-week: about 6–7 weeks over 4 milestones, each shippable alone",
+   "risk": "Medium. The preview must never leak into the real document, so M1 needs a scratch-copy path with a test that save() bytes are unchanged. Conflict handling when the document moves under a pending suggestion is the subtle part. Word tracked-change writing (M3) must produce files Word opens cleanly, checked by the existing validators.",
+   "perf": "Lazy chunk only; eager loader stays under 17,408 B brotli. The scratch copy costs one extra in-memory model while suggestions are pending; M1 measures this on the 17.2 MB xlsx and sets a cap on pending ops.",
+   "dod": [
+    "el.suggestEdits(ops) returns a diff and paints it; el.dirty stays false and save() bytes are unchanged until a suggestion is accepted.",
+    "Accept and Reject work per change and for all; Accept all is one Ctrl+Z; nitro-suggestion events carry id, decision and ops.",
+    "In Word, accepted edits are tracked changes with an author, and the saved file validates and reopens in Word and LibreOffice.",
+    "A host demo page with a chat box and a stub agent drives it for xlsx, docx and pptx in the host-API e2e.",
+    "Eager loader under 17,408 B. All required checks green."
+   ],
+   "status_note": "New strategic bet (2026-11-29). Builds on #620, #628 and #630.",
+   "issue": 640
+  },
+  {
+   "tags": [
+    "Strategic"
+   ],
+   "added": "2026-11-29",
+   "status": "New",
+   "today_label": "TODAY · from code and issues",
+   "today_img": "img/strategic-office-parity-today.png",
+   "mock_img": "img/strategic-office-parity-mock.png",
+   "today_detail_img": "img/strategic-office-parity-today-detail.png",
+   "detail_img": "img/strategic-office-parity-mock-detail.png",
+   "thumb_img": "img/strategic-office-parity-thumb.png",
+   "id": "strategic-office-parity",
+   "app": "Excel · Word · PowerPoint · Developers",
+   "headline": "Prove Nitro matches Office: check recalculation and rendering against files Excel and LibreOffice produced, and publish the results",
+   "today_caption": "Today Nitro's recalculation, visual and parse checks all compare against its own ancestor, the upstream TypeScript engine. LibreOffice only checks that saved files reopen. All 481 catalog functions are registered, but nothing publishes how often Nitro's answer equals the value Excel saved in the file.",
+   "mock_caption": "Mockup: a public compatibility report with a Calculation table (formula cells recalculated vs Excel's saved values, per function family) and a Rendering table (page images vs LibreOffice's render). Dashes are placeholders the first CI run replaces with real numbers.",
+   "why": "Embedders and buyers ask one question first: does it show what Office shows? Nitro answers speed questions well (public scoreboard) but not fidelity ones. The engine was ported to match upstream, so the tests ask whether Nitro equals upstream, which is the right check for a port and the wrong one for a product. Real Excel files already carry the answer: every formula cell stores the value Excel computed. Recalculating all 53 xlsx fixtures and comparing to those stored values gives a measured, per-function agreement table for almost no new code. LibreOffice, already pinned in CI, can render the same docx and pptx files to give a second, independent reference. Publishing the results, including the gaps (for example What-if data tables), turns fidelity into a claim buyers can check and a to-do list the team can burn down.",
+   "wins": "Embedding developers and their security and procurement reviewers, who need evidence, not assurances; Jared's company, whose users open big Excel files and will notice a wrong total instantly. The team wins a ranked list of the real mismatches to fix next instead of guessing.",
+   "phases": [
+    {
+     "name": "M1 · Excel-saved values as the oracle (about 1 week)",
+     "ships": "A CI job recalculates every formula cell in the xlsx fixtures and compares to the cached value stored in the file (numbers within a tolerance, errors exact). Output: mismatches by function and fixture. Report only at first, no gate."
+    },
+    {
+     "name": "M2 · Per-function table and a regression gate (about 1 week)",
+     "ships": "The results page on the scoreboard shows agreement per function family and lists every known gap by name. CI fails if a fixture that matched stops matching. Gaps are documented, not hidden."
+    },
+    {
+     "name": "M3 · LibreOffice render comparison (about 2 weeks)",
+     "ships": "Render docx and pptx fixtures with pinned LibreOffice headless and compare page images with Nitro's, reporting similarity per page with the worst pages side by side. Report only, since two layout engines differ legitimately."
+    },
+    {
+     "name": "M4 · Fix the top mismatches (rolling, 1–2 weeks per batch)",
+     "ships": "Take the highest-impact mismatches from M1–M3, fix them with a corpus fixture first, and publish a Compatibility page linked from the README."
+    }
+   ],
+   "evidence": [
+    {
+     "text": "The recalculation gate compares every formula cell with the upstream TypeScript edit session, and a negative control must disagree. It does not compare with Excel's stored values.",
+     "source": "scripts/ci/editor_recalc.sh, main 028ebf9"
+    },
+    {
+     "text": "481 catalog functions are registered, gap 0. Nothing in the repo reports agreement with Excel results.",
+     "source": "docs/formula-coverage.md; search of docs/ and scripts/ for Excel comparisons found none"
+    },
+    {
+     "text": "What-if data table formulas are not supported; their cached values are kept with a warning.",
+     "source": "rs/crates/nitro-xml-xlsx/src/sheet_data.rs"
+    },
+    {
+     "text": "Visual gate: pixelmatch against TS-rendered references. LibreOffice in CI checks that saved files reopen with the same sheet, page or slide count.",
+     "source": "docs/PRODUCT_SPEC.md §5 and §3 validators; PR #502"
+    },
+    {
+     "text": "Fixture manifest: 279 files (53 xlsx, 88 docx, 138 pptx). The xlsx files carry Excel-stored values to compare against.",
+     "source": "fixtures/manifest.json, main 028ebf9"
+    },
+    {
+     "text": "The public scoreboard already publishes speed against pinned third-party libraries with fairness rules, so a fidelity page fits the same site.",
+     "source": "docs/scoreboard-method.md"
+    }
+   ],
+   "effort": "M",
+   "effort_note": "Multi-week: about 4–5 weeks over 4 milestones; M1 and M2 alone are about 2 weeks",
+   "risk": "Low to medium. Cached values written by non-Excel producers may be stale or wrong, so the report separates files saved by Excel from others. Volatile functions (NOW, RAND) are excluded. Rendering similarity between two layout engines is noisy, so M3 reports and never gates. Publishing gaps is a deliberate choice that exposes weaknesses.",
+   "perf": "Test and CI only. Zero bytes added to the shipped bundle; eager loader unchanged.",
+   "dod": [
+    "A CI job recalculates all xlsx fixture formula cells and reports agreement with the stored values, per function and per fixture.",
+    "The scoreboard page shows the table, lists known gaps by name, and CI fails when a previously matching fixture regresses.",
+    "LibreOffice page-image similarity is reported for docx and pptx fixtures with worst pages shown side by side.",
+    "A Compatibility page is linked from the README and states the method and its limits.",
+    "No threshold lowered, no known-diff added to hide a mismatch."
+   ],
+   "status_note": "New strategic bet (2026-11-29). Measurement only in M1–M3; fixes follow from the data.",
+   "issue": 641
+  },
+  {
+   "tags": [
+    "Strategic"
+   ],
+   "added": "2026-11-29",
+   "status": "New",
+   "today_label": "TODAY · from code and issues",
+   "today_img": "img/strategic-co-edit-today.png",
+   "mock_img": "img/strategic-co-edit-mock.png",
+   "today_detail_img": "img/strategic-co-edit-today-detail.png",
+   "detail_img": "img/strategic-co-edit-mock-detail.png",
+   "thumb_img": "img/strategic-co-edit-thumb.png",
+   "id": "strategic-co-edit",
+   "app": "Excel · Word · Developers",
+   "headline": "Edit together: live co-editing built on Nitro's edit journal, with your own app relaying the changes and no document server",
+   "today_caption": "Today two people editing the same file each save a whole workbook, and the last save silently replaces the other's change. Nitro keeps an append-only op journal for crash recovery only: nothing exports those ops or applies another person's.",
+   "mock_caption": "Mockup: two people in one budget sheet with coloured cursors, plus the host code: send the nitro-ops event over your socket and call el.applyRemote(ops) on the other side. Own edits undo; other people's don't. Names and event names are illustrative.",
+   "why": "Co-editing is the biggest gap against Google Workspace, and ONLYOFFICE and Collabora both offer it, but only through their document servers. Nitro runs entirely in the browser, so the interesting version is a library: Nitro produces and applies ordered edit operations, and the host app supplies the transport (a WebSocket, a CRDT service, whatever it already runs) and the permissions. That keeps the no-server promise and puts the hard problem, merging, where Nitro's edit core already lives. Nitro already records every edit as a structured op in a journal. Spreadsheets are the cheap, high-value start: cell edits are small, independent and easy to order. Word text is far harder and gets its own gate before any promise is made.",
+   "wins": "Host apps that want shared documents without running a document server: internal tools, deal rooms, review workflows. Teams like Jared's that embed Nitro in their own web apps get shared editing from the transport they already have. Excel users win first, since the cell-op model merges cleanly.",
+   "phases": [
+    {
+     "name": "M1 · Ops out, ops in (about 2 weeks)",
+     "ships": "A nitro-ops event emits each committed edit as a versioned, stable-id op; el.applyRemote(ops) applies another client's ops to xlsx cells, with ordering by a host-assigned sequence. A two-browser demo over a tiny relay proves convergence. Host API, so it opens as a draft for review."
+    },
+    {
+     "name": "M2 · Conflicts and undo (about 2 weeks)",
+     "ships": "Deterministic last-writer-wins per cell, formulas and styles included, with a conflict flag the host can show. Ctrl+Z reverts only your own ops. Fuzz test: random concurrent edits from N clients must converge."
+    },
+    {
+     "name": "M3 · Presence (about 1 week)",
+     "ships": "Remote cursors, selections and names painted on the highlight layer from #620, driven by host-supplied presence messages. No identity logic inside Nitro."
+    },
+    {
+     "name": "M4 · Word text spike, then decide (about 2–3 weeks)",
+     "ships": "A time-boxed prototype of paragraph-level merge for Word, with a written go or no-go. Concurrent character-level text editing is a research problem; this milestone ships a decision, not a promise."
+    }
+   ],
+   "evidence": [
+    {
+     "text": "An append-only edit op journal exists in the loader, with ops in the same shape as edits/*.json, used only for crash recovery today.",
+     "source": "packages/nitro-xml/loader/lazy/journal.js; ADR 0003 (#62)"
+    },
+    {
+     "text": "The edit core has transactions with change-sets (dirty ranges, structural flag) shared across formats, which is the unit a co-editing op would carry.",
+     "source": "docs/adr/0003-editor-architecture.md"
+    },
+    {
+     "text": "No export or remote-apply path exists: a search of the loader finds no nitro-ops, presence or applyRemote.",
+     "source": "packages/nitro-xml/loader, main 028ebf9"
+    },
+    {
+     "text": "ONLYOFFICE Docs offers co-editing through its Document Server (fast and strict modes), and Collabora Online offers real-time collaboration through its server. Both need server infrastructure.",
+     "source": "ONLYOFFICE Docs and Collabora Online product documentation"
+    },
+    {
+     "text": "Google Workspace edits are shared natively in its own formats. The comments-in-the-margin proposal (#578) was declined, so this bet is about shared editing, not comment threads.",
+     "source": "issue #578 (closed, 👎)"
+    }
+   ],
+   "effort": "L",
+   "effort_note": "Multi-week: about 6–8 weeks over 4 milestones; M1 and M2 give spreadsheets alone",
+   "risk": "High, and deliberately staged. Merge bugs corrupt files, so M2 requires a convergence fuzz test before anything ships. Formula edits can interact (a cell changed under a dependent), which needs a recalc rule. Word text co-editing may not be feasible in this architecture; M4 exists to decide that honestly. The host owns transport security and authorization, which must be documented.",
+   "perf": "Lazy chunk, loaded only when ops are used; eager loader stays under 17,408 B brotli. Op emission adds a small per-edit cost; M1 measures the per-edit cost on the demo workbooks before shipping.",
+   "dod": [
+    "Two browsers on a relay converge on the same xlsx after random concurrent edits, in a CI fuzz test with no divergence.",
+    "nitro-ops and applyRemote are documented and typed, with a copy-paste WebSocket example.",
+    "Undo reverts only the local user's ops; remote ops never enter the local undo stack or mark a false dirty state.",
+    "Remote cursors render from host presence messages.",
+    "A written Word text go or no-go decision. Eager loader under 17,408 B. All required checks green."
+   ],
+   "status_note": "New strategic bet (2026-11-29). xlsx first; Word text is a decision gate, not a promise.",
+   "issue": 642
   }
  ]
 }
