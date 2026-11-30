@@ -1,8 +1,12 @@
 {
- "title": "Nitro XML Enhancement Proposals",
+ "title": "Nitro XML Enhancement Proposals 2026-11-30",
  "repo": "jgridifier/nitro-xml",
- "updated": "2026-11-29",
+ "updated": "2026-11-30",
  "editions": [
+  {
+   "date": "2026-11-30",
+   "note": "Monday edition: (1) Excel sheet tabs that work like Excel: +, rename, drag to reorder, colour, hide; today Insert sheet opens to 'sheet index 1 out of range' (#684). (2) Spell check with red squiggles, suggestions and a host dictionary hook (#685). (3) The whole UI in the user's language with one locale attribute (#686). Audit: #629, #630, #632 and #641 approved; #640 declined; #608, #618, #619, #620, #622, #623 and #624 now building in draft PRs. Nothing newly shipped; latest release is still v0.2.0."
+  },
   {
    "date": "2026-11-29",
    "note": "Afternoon edition, three more Strategic bets. (1) Agent suggestions: an AI agent proposes edits that people preview and accept or reject one by one, in place, with no server (#640). (2) Prove Nitro matches Office: recalculation checked against the values Excel saved in the files and rendering against LibreOffice, published with the gaps (#641). (3) Edit together: live co-editing built on the edit journal, with the host app relaying changes (#642). Audit: no new 👍 or 👎 since 11-25; nothing newly shipped. We skipped a formula-depth bet because all 481 catalog functions are already registered."
@@ -54,13 +58,94 @@
  ],
  "proposals": [
   {
+   "id": "xlsx-sheet-tabs",
+   "app": "Excel",
+   "added": "2026-11-30",
+   "status": "New",
+   "headline": "Work with sheets like Excel: add, rename, reorder, colour and hide tabs right in the tab bar",
+   "today_img": "img/xlsx-tabs-today.png",
+   "today_caption": "Today (live demo, after clicking Home › Insert sheet, then double- and right-clicking the new tab): the new sheet opens to the error text 'sheet index 1 out of range' instead of a blank grid. Double-click does not rename and right-click has no menu; there is no + button, no drag to reorder and no tab colour.",
+   "mock_img": "img/xlsx-tabs-mock.png",
+   "mock_caption": "Mockup: a + button at the end of the tab bar (Shift+F11), in-place rename on double-click, a drag marker while reordering, coloured tabs, and Excel's tab right-click menu (Insert, Delete, Rename, Move or Copy, Duplicate, Tab Color, Hide/Unhide). The status bar reads 'Sheet 2 of 4'.",
+   "today_detail_img": "img/xlsx-tabs-today-detail.png",
+   "detail_img": "img/xlsx-tabs-mock-detail.png",
+   "thumb_img": "img/xlsx-tabs-thumb.png",
+   "why": "Almost every real workbook has several sheets, and the tab bar is where people organise them: Excel, Google Sheets, OnlyOffice and Collabora all add with +, rename with a double-click, drag to reorder and colour or hide tabs from a right-click menu. Nitro's engine already has add, rename, delete and move-sheet edits, but the only way in is two ribbon buttons, and the sheet Insert sheet creates cannot even be shown yet. Making the tab bar work turns Nitro from 'edit one sheet' into 'organise a workbook'.",
+   "effort": "M",
+   "effort_note": "3–4 days (fix the blank-sheet paint after Insert sheet; + button and Shift+F11; inline rename with Excel's name rules; drag to reorder via the existing move_sheet edit, with formula references kept; right-click menu with Duplicate, Tab Color (sheetPr/tabColor), Hide/Unhide; Ctrl+PgUp/PgDn; tab overflow arrows; one undo step each)",
+   "risk": "Medium. Rename and delete must rewrite formula references to the sheet (structure.rs notes this rewrite is still pending), and defined names and charts that point at a sheet must survive. Duplicate copies the sheet part and its rels. The ribbon is unchanged; Font and Alignment stay two rows.",
+   "perf": "No first-load change: a few KB in the lazily loaded Excel editor chunk. Sheet operations touch workbook.xml and one sheet part only, and a new sheet paints an empty grid without re-parsing the workbook.",
+   "dod": [
+    "Home › Insert sheet, the + button and Shift+F11 add a blank sheet that paints a normal empty grid (no 'sheet index out of range'), selects it and updates 'Sheet N of M'.",
+    "Double-click renames in place with Excel's rules (31 characters, no : \\ / ? * [ ], unique); formulas, defined names and charts that reference the sheet follow the new name.",
+    "Dragging a tab reorders it with a drop marker (Ctrl+drag copies); the right-click menu offers Insert, Delete (with confirm), Rename, Move or Copy, Duplicate, Tab Color, Hide and Unhide; Ctrl+PgUp/PgDn switch sheets; overflow arrows appear when tabs don't fit.",
+    "Saved files keep sheet order, names, tab colours and hidden state and reopen identically in Excel and LibreOffice; files that arrive with coloured or hidden tabs show them.",
+    "Playwright tests for add, rename, reorder, duplicate, colour, hide/unhide, delete, undo and save round-trip; bundle-budget and all required checks green."
+   ],
+   "issue": 684
+  },
+  {
+   "id": "docx-spelling",
+   "app": "Word · PowerPoint · Developers",
+   "added": "2026-11-30",
+   "status": "New",
+   "headline": "Red squiggles under misspelled words, with suggestions on right-click, and a hook for the host's own dictionary",
+   "today_img": "img/docx-spell-today.png",
+   "today_caption": "Today (live demo, after typing \"Teh quartrely reprot was recieved on tmie\" into the sample document): nothing is marked. Nitro paints its own text, and its hidden input sets spellcheck=\"false\", so neither Nitro nor the browser flags a single typo.",
+   "mock_img": "img/docx-spell-mock.png",
+   "mock_caption": "Mockup: misspelled words get Word's red wavy underline; right-clicking one shows suggestions (report, rapport, repot), Ignore All, Add to Dictionary, language and Spelling & Grammar (F7). The status bar shows the proofing language and the issue count.",
+   "today_detail_img": "img/docx-spell-today-detail.png",
+   "detail_img": "img/docx-spell-mock-detail.png",
+   "thumb_img": "img/docx-spell-thumb.png",
+   "why": "Spell check is something every user expects the moment they type: Word, Google Docs, OnlyOffice and Collabora all underline mistakes as you go, and a document editor without it feels broken. Nitro already has the hard half: text/spell.rs (from the #58 gate) turns misspelled ranges into underline geometry on the same path as highlights; what is missing is a checker and the UI. Shipping a lazily loaded open dictionary by default, plus a host hook (spellchecker option) for companies with their own word lists or languages, keeps the no-server promise.",
+   "effort": "M",
+   "effort_note": "3–5 days (lazy Hunspell-compatible wasm checker with en-US dictionary fetched on first edit; check visible paragraphs in the worker after a short idle; paint squiggles via spell.rs; right-click suggestions, Ignore All, Add to Dictionary (session or host-persisted); lang from w:lang; F7 next-issue; host option spellchecker: { check(words, lang) } and spellcheck=false; PowerPoint text boxes use the same path)",
+   "risk": "Low to medium. Read-only overlay: squiggles never touch the file, undo or dirty state. Main risks are dictionary licensing (use an MIT/LGPL-compatible list, loaded as a separate asset) and false positives on names and acronyms (skip ALL-CAPS, URLs and words with digits, as Word does).",
+   "perf": "No first-load change: the checker (~150 KB wasm) and dictionary (~500 KB compressed) load only after the first keystroke, or never when spellcheck=false. Checking runs in the worker on visible paragraphs only, after 300 ms idle, so typing latency is unchanged; a test keeps a check pass on a 20-page document under 30 ms.",
+   "dod": [
+    "Misspelled words in Word body text, tables and PowerPoint text boxes show a red wavy underline within half a second of typing or scrolling them into view; ALL-CAPS, URLs and words with digits are skipped.",
+    "Right-click on a flagged word shows up to five suggestions (click replaces, one undo step), Ignore All and Add to Dictionary; F7 moves to the next issue; the status bar shows language and issue count.",
+    "Proofing language follows w:lang in the document; hosts can pass spellcheck={false}, or spellchecker={{ check(words, lang) }} to use their own dictionary or service; React exposes the same props.",
+    "Squiggles never change the saved file, undo history or dirty state; the dictionary and checker load lazily and are not in the first-load bundle.",
+    "Playwright tests on typed and opened text, suggestion replace, Ignore All, host checker hook and spellcheck=false; bundle-budget and all required checks green."
+   ],
+   "issue": 685
+  },
+  {
+   "id": "ui-locale",
+   "app": "Developers · all apps",
+   "added": "2026-11-30",
+   "status": "New",
+   "headline": "Show the whole interface in the user's language: one locale attribute, plus string overrides for hosts",
+   "today_img": "img/ui-locale-today.png",
+   "today_caption": "Today (live Word demo): every ribbon label, tooltip, status bar text and screen-reader label is hard-coded English in the loader (ribbon/commands.js, embedded/manifest.js). A host app serving German, French or Japanese users has no way to translate or rename anything.",
+   "mock_img": "img/ui-locale-mock.png",
+   "mock_caption": "Mockup: the same document with locale=\"de-DE\": Datei, Start, Einfügen, Ansicht; Zwischenablage, Schriftart, Absatz; 'Keine Änderungen' in the title bar. The card shows the host code: a locale attribute on <nitro-docx>, and locale plus strings overrides on <NitroViewer>.",
+   "today_detail_img": "img/ui-locale-today-detail.png",
+   "detail_img": "img/ui-locale-mock-detail.png",
+   "thumb_img": "img/ui-locale-thumb.png",
+   "why": "Most people who use Office do so in a language other than English, and every competitor ships a localised UI: Office and Google in 100+ languages, OnlyOffice and Collabora through a lang parameter on the embed. For an embedding library this is a hard adoption gate: a host cannot put an English-only editor inside a German or Japanese product. Moving the strings into a catalogue now, while the UI is still small, is far cheaper than retrofitting it after 1.0, and the same catalogue lets hosts rename commands to their own vocabulary.",
+   "effort": "M",
+   "effort_note": "3–4 days (extract ribbon, menu, dialog, status-bar, tooltip and aria strings into an en-US catalogue with stable keys; locale attribute and React prop; lazy per-locale JSON; strings overrides; Intl for numbers and dates in UI text; ship de, fr, es, ja to start, with RTL layout check for ar/he as a follow-up; test that no hard-coded English remains)",
+   "risk": "Low. UI only: the document, its number formats and saving are not touched. Longer translated labels can widen ribbon groups, so a layout test checks that Font and Paragraph stay two rows in every shipped locale. Key names become public API and are versioned.",
+   "perf": "No first-load change for English (the en-US catalogue replaces the inline strings). Other locales load as one small JSON (~6 KB gzipped) in parallel with the engine, so first paint is not delayed; switching locale re-renders chrome only.",
+   "dod": [
+    "All ribbon, menu, dialog, status-bar, tooltip and screen-reader strings come from a catalogue with stable keys; a test fails if English text is hard-coded in the loader.",
+    "<nitro-docx|xlsx|pptx locale=\"de-DE\"> and <NitroViewer locale> switch the whole UI; strings={{ 'home.find': '…' }} overrides any key; unknown locales fall back to English with a console note.",
+    "de, fr, es and ja ship as lazily loaded catalogues; changing locale at runtime re-renders the chrome without reloading the document or losing edits.",
+    "Font and Paragraph groups stay at most two rows in every shipped locale (screenshot test); the document content, number formats and saved file are unchanged.",
+    "TypeScript key types and a README 'Localisation' section; bundle-budget and all required checks green. Host API: opens as a draft for HoP review."
+   ],
+   "issue": 686
+  },
+  {
    "id": "strategic-lean-boot",
    "tags": [
     "Strategic"
    ],
    "app": "All apps · Developers",
    "added": "2026-11-25",
-   "status": "New",
+   "status": "Approved",
    "headline": "Show the first screen before the whole engine arrives: a lean viewer core per format, with editing and the other formats loaded only when needed",
    "today_label": "TODAY · measured on main and the public demo",
    "today_img": "img/strategic-lean-boot-today.png",
@@ -127,7 +212,7 @@
     "nitroPreload() and React usePreload() are documented, with an S3/CloudFront caching recipe.",
     "docs/perf gains a first-visit, throttled-network row for 1k-cell xlsx, 10-page docx and 10-slide pptx, before and after. Eager loader under 17,408 B. All required checks green."
    ],
-   "status_note": "New strategic bet (2026-11-25). Complements #622 (document bytes) by cutting engine bytes.",
+   "status_note": "Approved 2026-11-30 (👍). Strategic multi-milestone bet; queued behind host-API priority work; lands as phased draft PRs (milestone 1 first). Complements #622.",
    "issue": 632
   },
   {
@@ -280,7 +365,7 @@
    "id": "host-read-content",
    "app": "Developers · all apps",
    "added": "2026-11-25",
-   "status": "New",
+   "status": "Approved",
    "headline": "Let host apps read the document as data: outline, paragraphs, tables, any cell range, slide text",
    "today_img": "img/host-read-today.png",
    "today_caption": "Today (embedded Word document): the only read API is getSelection(), which in Word returns the caret only, and in Excel only the user's current selection (max 10,000 cells, values without formulas). To answer \"summarize this\", a host has to unzip and parse the OOXML itself.",
@@ -301,13 +386,14 @@
     "Reads never change selection, focus, scroll position or dirty state; ids line up with getSelection, setPosition and setHighlights (#620); React exposes the same methods on the handle.",
     "TypeScript types and a README section with an agent example; contract tests on python-docx / openpyxl / python-pptx fixtures; bundle-budget and all required checks green."
    ],
-   "issue": 630
+   "issue": 630,
+   "status_note": "Approved 2026-11-30 (👍). Queued in the nightly backlog behind host-API priority work. Host API: lands as a draft PR for HoP review."
   },
   {
    "id": "xlsx-row-col-size",
    "app": "Excel",
    "added": "2026-11-25",
-   "status": "New",
+   "status": "Approved",
    "headline": "Resize, AutoFit and hide rows and columns by dragging header borders, like Excel",
    "today_img": "img/xlsx-rc-today.png",
    "today_caption": "Today (dragging the border between column A and B to the right): nothing happens. The cursor never becomes a resize arrow, no width tip appears and the column stays the same, so long labels stay cut off. There is no Format menu for Row Height, Column Width or Hide & Unhide.",
@@ -328,7 +414,8 @@
     "Saved files keep sizes and hidden state as standard <col>/<row> attributes and reopen in Excel and LibreOffice identically; files opened with hidden or custom-sized columns display them correctly.",
     "Playwright tests cover drag, double-click AutoFit, the Format menu, hide/unhide shortcuts, undo and save round-trip; Cells stays two rows; bundle-budget and all required checks green."
    ],
-   "issue": 629
+   "issue": 629,
+   "status_note": "Approved 2026-11-30 (👍). Queued in the nightly backlog behind host-API priority work."
   },
   {
    "id": "docx-track-changes",
@@ -364,7 +451,7 @@
    ],
    "app": "Excel · Developers",
    "added": "2026-11-24",
-   "status": "Approved",
+   "status": "Building",
    "headline": "Open huge workbooks straight from storage: fetch only the bytes on screen, stream the rest, no size wall",
    "today_label": "TODAY · from code and measured data",
    "today_img": "img/strategic-xlsx-stream-today.png",
@@ -435,7 +522,7 @@
     "React <NitroViewer src> preview mode plus docs for S3 presigned URLs and EFS behind nginx. Load progress / ready / cancel events work (#614).",
     "Eager loader under 17,408 B brotli. docs/perf gains a throttled-network row. All required checks green."
    ],
-   "status_note": "Approved 2026-11-24 (👍). Strategic multi-milestone bet; queued for the nightly build behind host-API priority work. Build lands as phased draft PRs (milestone 1 first).",
+   "status_note": "Building: draft PR #646 (M1: opt-in Range-request open for xlsx URLs); awaits review before merge.",
    "issue": 622
   },
   {
@@ -445,7 +532,7 @@
    ],
    "app": "Word · Developers",
    "added": "2026-11-24",
-   "status": "Approved",
+   "status": "Building",
    "headline": "Open long Word documents in about a second: page 1 first, the rest laid out in the background, only visible pages kept in memory",
    "today_label": "TODAY · measured (Chromium first paint)",
    "today_img": "img/strategic-docx-progressive-today.png",
@@ -512,7 +599,7 @@
     "Typing on page 300 re-lays out only from that paragraph forward, and the docx edit perf gate stays green.",
     "Eager loader under 17,408 B brotli. All required checks green."
    ],
-   "status_note": "Approved 2026-11-24 (👍). Strategic multi-milestone bet; queued for the nightly build behind host-API priority work. Build lands as phased draft PRs (milestone 1 first).",
+   "status_note": "Building: draft PR #648 (M1: cap first-view parse for flowing documents); awaits review before merge.",
    "issue": 623
   },
   {
@@ -522,7 +609,7 @@
    ],
    "app": "Excel · Developers",
    "added": "2026-11-24",
-   "status": "Approved",
+   "status": "Building",
    "headline": "PivotTables: show them as real pivots, refresh them, and build new ones from a field list",
    "today_img": "img/strategic-pivot-today.png",
    "today_caption": "Today: the corpus file poi-ExcelPivotTableSample.xlsx (sheet Tabelle3) opens with its pivot as plain cells, with no pivot styling, field buttons or filter dropdown, and no way to refresh it or make a new one.",
@@ -584,14 +671,14 @@
     "Host API: getPivots(), pivot.create and pivot.set-fields ops, and a nitro-pivot-change event, typed and documented.",
     "Ribbon groups stay at 2 rows or fewer. Eager loader under 17,408 B brotli. All required checks green."
    ],
-   "status_note": "Approved 2026-11-24 (👍). Strategic multi-milestone bet; queued for the nightly build behind host-API priority work. Build lands as phased draft PRs (milestone 1 first).",
+   "status_note": "Building: draft PR #656 (M1: paint PivotTables as pivots, read-only); awaits review before merge.",
    "issue": 624
   },
   {
    "id": "xlsx-conditional-format",
    "app": "Excel",
    "added": "2026-11-24",
-   "status": "Approved",
+   "status": "Building",
    "headline": "Conditional Formatting: data bars, colour scales and highlight rules, with live preview",
    "today_img": "img/xlsx-cf-today.png",
    "today_caption": "Today (F11:F22 selected): Nitro already paints conditional formats that come in the file (the red-to-green colour scale on rows 1–10), but the Home tab has no way to add, change or remove one.",
@@ -613,13 +700,13 @@
     "Playwright tests cover each preset family, preview, undo, clear and save round-trip; Font, Alignment and Number groups stay at two rows; bundle-budget and all required checks green."
    ],
    "issue": 618,
-   "status_note": "Approved 2026-11-24 (👍). Queued for the nightly build behind host-API priority work and #612."
+   "status_note": "Building: draft PR #647 (Conditional Formatting presets from Home › Styles); awaits review before merge."
   },
   {
    "id": "pptx-align-guides",
    "app": "PowerPoint",
    "added": "2026-11-24",
-   "status": "Approved",
+   "status": "Building",
    "headline": "Line shapes up: smart guides while dragging, plus Align and Distribute",
    "today_img": "img/pptx-align-today.png",
    "today_caption": "Today (slide 2, dragging the third card's text box): no guides appear and nothing snaps, so it is easy to drop a shape a few pixels off. The Arrange group has order and group buttons but no Align or Distribute.",
@@ -641,13 +728,13 @@
     "Playwright tests cover each align/distribute command, snapping on and off, undo and save round-trip; Arrange stays two rows, Font and Paragraph groups at most two rows; bundle-budget and all required checks green."
    ],
    "issue": 619,
-   "status_note": "Approved 2026-11-24 (👍). Queued for the nightly build behind host-API priority work and #612."
+   "status_note": "Building: draft PR #652 (Align/Distribute menu and drag smart guides); awaits review before merge."
   },
   {
    "id": "host-highlights",
    "app": "Developers · all apps",
    "added": "2026-11-24",
-   "status": "Approved",
+   "status": "Building",
    "headline": "Let host apps highlight cells, text or shapes (for example AI citations) without touching the file",
    "today_img": "img/host-highlights-today.png",
    "today_caption": "Today (embedded workbook): a host can move the selection or edit cell formatting, but has no way to mark a range temporarily. Pointing at 'B11:B20' means stealing the user's selection or dirtying the file.",
@@ -669,7 +756,7 @@
     "Playwright tests cover all three formats, zoom, frozen panes and reload; TypeScript types and README section added; bundle-budget and all required checks green."
    ],
    "issue": 620,
-   "status_note": "Approved 2026-11-24 (👍). Queued for the nightly build behind host-API priority work and #612."
+   "status_note": "Building: draft PR #643 (phase 1: highlights for xlsx cells); awaits review before merge."
   },
   {
    "id": "xlsx-selection",
@@ -697,7 +784,7 @@
     "A size tip (for example 8R × 4C) follows the pointer while dragging; Font, Alignment and Number groups stay at two rows; bundle-budget and all required checks green."
    ],
    "issue": 612,
-   "status_note": "Building: draft PR #625 open (agy lane, branch agy/612-range-select, opened 2026-11-24 4:28 PM ET); awaits HoP review."
+   "status_note": "Building: draft PR #625 (agy/612-range-select); awaits HoP review."
   },
   {
    "id": "xlsx-autosum",
@@ -807,13 +894,13 @@
     "Playwright tests cover open/close, click-to-jump, keyboard, empty state and focused search; Font and Paragraph stay at two rows; bundle-budget and all required checks green."
    ],
    "issue": 607,
-   "status_note": "Building again since 2:13 PM ET 11-25 (Claude, branch feat/607-docx-navigation). The session hit its usage limit at 2:59 PM ET with work not yet committed; it resumes after the 7:10 PM ET reset. No PR yet."
+   "status_note": "Building: draft PR #639 (Navigation pane with Headings, Pages and Results; nightly branch feat/607-docx-navigation); awaits HoP screenshot review."
   },
   {
    "id": "pptx-slide-sorter",
    "app": "PowerPoint",
    "added": "2026-11-22",
-   "status": "Approved",
+   "status": "Building",
    "headline": "See every slide at once and drag to reorder, in Slide Sorter view",
    "today_img": "img/pptx-sorter-today.png",
    "today_caption": "Today: View has Zoom, a Slide pane toggle and Previous/Next. The only way to see the deck is the narrow left rail in Normal view, so checking the flow or reordering several slides means a lot of scrolling and Move Slide Up/Down.",
@@ -834,7 +921,7 @@
     "Playwright tests cover open, reorder, delete, duplicate, undo, return to Normal and save; bundle-budget and all required checks green."
    ],
    "issue": 608,
-   "status_note": "Approved 2026-11-22 (👍); label applied 2026-11-23. Queued for the nightly build."
+   "status_note": "Building: draft PR #682 (Slide Sorter with drag reorder); awaits review before merge."
   },
   {
    "id": "xlsx-cell-format",
@@ -918,7 +1005,7 @@
     "README host-API section documents the option, the generated command-id list and an example; bundle-budget and all required checks green."
    ],
    "issue": 590,
-   "status_note": "Building: draft PR #616 open (nightly 2026-11-23/24, host-api); awaits HoP review before merge."
+   "status_note": "Building: draft PR #616 (ribbon option, execCommand, nitro-command event; host-api); awaits HoP review before merge."
   },
   {
    "id": "xlsx-sort-filter",
@@ -1221,7 +1308,7 @@
    "thumb_img": "img/pptx-notes-thumb.png",
    "today_detail_img": "img/pptx-notes-today-detail.png",
    "detail_img": "img/pptx-notes-mock-detail.png",
-   "status_note": "Approved 2026-11-16; queued for the next nightly."
+   "status_note": "Approved 2026-11-16; queued in the nightly backlog (no PR yet)."
   },
   {
    "id": "find-replace",
@@ -1248,14 +1335,14 @@
    "thumb_img": "img/docx-replace-thumb.png",
    "today_detail_img": "img/docx-replace-today-detail.png",
    "detail_img": "img/docx-replace-mock-detail.png",
-   "status_note": "Approved; no open PR. Word-only WIP sits on branch nightly/2026-11-17-find-replace (unverified, idle since 11-18); Excel and PowerPoint still to do."
+   "status_note": "Approved; no open PR yet. Word-only WIP sits on branch nightly/2026-11-17-find-replace (unverified); Excel and PowerPoint still to do."
   },
   {
    "tags": [
     "Strategic"
    ],
    "added": "2026-11-29",
-   "status": "New",
+   "status": "Declined",
    "today_label": "TODAY · from code and issues",
    "today_img": "img/strategic-agent-suggest-today.png",
    "mock_img": "img/strategic-agent-suggest-mock.png",
@@ -1324,7 +1411,7 @@
     "A host demo page with a chat box and a stub agent drives it for xlsx, docx and pptx in the host-API e2e.",
     "Eager loader under 17,408 B. All required checks green."
    ],
-   "status_note": "New strategic bet (2026-11-29). Builds on #620, #628 and #630.",
+   "status_note": "Declined 2026-11-30 (👎); issue closed as not planned.",
    "issue": 640
   },
   {
@@ -1332,7 +1419,7 @@
     "Strategic"
    ],
    "added": "2026-11-29",
-   "status": "New",
+   "status": "Approved",
    "today_label": "TODAY · from code and issues",
    "today_img": "img/strategic-office-parity-today.png",
    "mock_img": "img/strategic-office-parity-mock.png",
@@ -1401,7 +1488,7 @@
     "A Compatibility page is linked from the README and states the method and its limits.",
     "No threshold lowered, no known-diff added to hide a mismatch."
    ],
-   "status_note": "New strategic bet (2026-11-29). Measurement only in M1–M3; fixes follow from the data.",
+   "status_note": "Approved 2026-11-30 (👍). Strategic bet; measurement only in M1–M3, fixes follow from the data. Queued behind host-API priority work.",
    "issue": 641
   },
   {
