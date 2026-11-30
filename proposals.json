@@ -5,6 +5,10 @@
  "editions": [
   {
    "date": "2026-11-30",
+   "note": "Afternoon edition, three new Strategic bets. (1) Open any file safely: published limits, a threat model and a per-open budget (#704). (2) Charts you can trust: draw bubble, stock and the other missing chart types and measure them against reference renders (#705). (3) Big workbooks after the first screen: measured budgets for switching sheets, finding, sorting and saving (#706). Audit: no vote changes since this morning; #608 is now Shipped (PR #682, on main)."
+  },
+  {
+   "date": "2026-11-30",
    "note": "Monday edition: (1) Excel sheet tabs that work like Excel: +, rename, drag to reorder, colour, hide; today Insert sheet opens to 'sheet index 1 out of range' (#684). (2) Spell check with red squiggles, suggestions and a host dictionary hook (#685). (3) The whole UI in the user's language with one locale attribute (#686). Audit: #629, #630, #632 and #641 approved; #640 declined; #608, #618, #619, #620, #622, #623 and #624 now building in draft PRs. Nothing newly shipped; latest release is still v0.2.0."
   },
   {
@@ -700,7 +704,7 @@
     "Playwright tests cover each preset family, preview, undo, clear and save round-trip; Font, Alignment and Number groups stay at two rows; bundle-budget and all required checks green."
    ],
    "issue": 618,
-   "status_note": "Building: draft PR #647 (Conditional Formatting presets from Home › Styles); awaits review before merge."
+   "status_note": "Presets from Home > Styles landed in PR #647 (Part of #618); data bars, colour scales and live preview are still being built."
   },
   {
    "id": "pptx-align-guides",
@@ -900,7 +904,7 @@
    "id": "pptx-slide-sorter",
    "app": "PowerPoint",
    "added": "2026-11-22",
-   "status": "Building",
+   "status": "Shipped",
    "headline": "See every slide at once and drag to reorder, in Slide Sorter view",
    "today_img": "img/pptx-sorter-today.png",
    "today_caption": "Today: View has Zoom, a Slide pane toggle and Previous/Next. The only way to see the deck is the narrow left rail in Normal view, so checking the flow or reordering several slides means a lot of scrolling and Move Slide Up/Down.",
@@ -921,7 +925,8 @@
     "Playwright tests cover open, reorder, delete, duplicate, undo, return to Normal and save; bundle-budget and all required checks green."
    ],
    "issue": 608,
-   "status_note": "Building: draft PR #682 (Slide Sorter with drag reorder); awaits review before merge."
+   "status_note": "Slide Sorter view with drag reorder is on main (Part of #608); the issue stays open until its own test passes.",
+   "pr": 682
   },
   {
    "id": "xlsx-cell-format",
@@ -1563,6 +1568,230 @@
    ],
    "status_note": "New strategic bet (2026-11-29). xlsx first; Word text is a decision gate, not a promise.",
    "issue": 642
+  },
+  {
+   "tags": [
+    "Strategic"
+   ],
+   "added": "2026-11-30",
+   "status": "New",
+   "today_label": "TODAY · from the fuzz report, code and fixtures",
+   "today_img": "img/strategic-safe-open-today.png",
+   "mock_img": "img/strategic-safe-open-mock.png",
+   "today_detail_img": "img/strategic-safe-open-today-detail.png",
+   "detail_img": "img/strategic-safe-open-mock-detail.png",
+   "thumb_img": "img/strategic-safe-open-thumb.png",
+   "id": "strategic-safe-open",
+   "app": "All apps · Developers",
+   "headline": "Open any file safely: published limits, a threat model, and a per-open budget that shows the first part of an oversized file instead of freezing the tab",
+   "today_caption": "Today nine of ten fuzz targets ran a CPU-hour with no open crash, and docx_load has an open memory finding at 1 GiB. The limits live in code and in docs/PLAN.md, there is no security page, and the manifest holds one security fixture.",
+   "mock_caption": "Mockup: an oversized document opens to its first part with a plain banner and a host event, and a limits table is generated from the constants in code. Dashes are placeholders.",
+   "why": "A preview pane opens files its developer did not choose, so the question is not whether a hostile or just enormous file will arrive but what the viewer does when it does. Nitro already fuzzes its parsers and caps part size and compression ratio, but a buyer cannot read any of it in one place, and the one finding left open (a 28 KiB docx that costs about 715 MB natively) has no answer that does not need a limit decision. A published threat model, a larger set of hostile fixtures in CI and a soft per-open budget turn today's private hardening into something a security review can check, and replace a hard failure on very large files with a partial view the user can still act on.",
+   "wins": "Embedding developers and their security reviewers first, including Jared's company, whose preview app opens files from shared storage that nobody vetted. Every user then gets a viewer that degrades instead of freezing on a pathological file.",
+   "phases": [
+    {
+     "name": "M1 · Threat model and limits page (3–5 days)",
+     "ships": "docs/security with a one-page threat model and a limits table generated from the constants in code (zip part size, compression ratio, parts, nesting), plus a plain statement of what Nitro does with macros, external links and embedded objects, checked against the code first. No behavior change."
+    },
+    {
+     "name": "M2 · Hostile fixture corpus (1 week)",
+     "ships": "Grow the security fixtures from one to a named set (zip bombs, deeply nested XML, entity expansion, giant shared-strings tables, the 150k-paragraph docx), each with an expected result (clean error or must-open), run in CI on every PR."
+    },
+    {
+     "name": "M3 · Per-open budget and partial view (2 weeks)",
+     "ships": "A soft budget on parse time and memory. Past it the document opens as far as it got, shows a banner, and the host receives a nitro-limit event with the reason. Any change to a hard limit is Jared's call and is listed in the PR; no limit is loosened."
+    },
+    {
+     "name": "M4 · Nightly fuzz with published results (3–5 days)",
+     "ships": "A scheduled fuzz run per target with its CPU-hours and open findings published on the scoreboard, so the claim 'fuzzed' always has a date and a number."
+    }
+   ],
+   "evidence": [
+    {
+     "text": "Fuzz campaign Nov 2026: 9 of 10 targets reached 1 CPU-hour with zero open crashes; docx_load has an open memory finding at 1 GiB; pptx_load had 1 non-reproducing OOM.",
+     "source": "docs/fuzz-report-2026-11.md (Part of #30)"
+    },
+    {
+     "text": "A 28 KiB docx with a 21,000,181-byte document.xml (about 257x, under the 1000x cap, 150k paragraphs) took 938 MB peak natively before the partial fix and 715 MB after; the remaining cost is about 4.7 KB per paragraph and needs a limit decision.",
+     "source": "docs/fuzz-report-2026-11.md, 'Open finding' section"
+    },
+    {
+     "text": "The security_fixtures list in the fixture manifest has 1 entry (docx-document-over-25mib.zip, expected error part_too_large).",
+     "source": "fixtures/manifest.json, main 73b1894"
+    },
+    {
+     "text": "In the browser benchmark, the 11,773,330 B docx XL fixture was recorded as not measured because first paint took more than 90 s.",
+     "source": "docs/perf/wasm-vs-ts.md, Browser e2e section"
+    },
+    {
+     "text": "The perf baseline recorded an observed 300 s timeout for docx L gen-docx-pages-500 on the cold 4x run.",
+     "source": "perf/BASELINE.md"
+    },
+    {
+     "text": "A search of the repo outside the upstream submodule finds no SECURITY.md and no threat-model document; limits (50 MB input, 10,000 parts, 300 MB total, 200 MB per part) appear only in docs/PLAN.md and code.",
+     "source": "repo search, main 73b1894, 2026-11-30"
+    }
+   ],
+   "effort": "L",
+   "effort_note": "Multi-week: about 4–5 weeks over 4 milestones; M1 and M2 alone are about 1.5 weeks",
+   "risk": "Medium. A budget that trips too early would hide content users expect, so thresholds start as report-only and are tuned on real files. Publishing limits and gaps is a deliberate choice that exposes weaknesses.",
+   "perf": "M1, M2 and M4 are docs and CI only. M3 adds a small check on the load path; it must keep the eager loader under 17,408 B (new code goes in a lazy chunk).",
+   "dod": [
+    "docs/security lists every limit with its value, generated from the code constants, and a threat model reviewed by Jared.",
+    "At least ten named hostile fixtures run in CI with expected results.",
+    "An oversized document opens to a partial view with a banner and a nitro-limit event, and the tab stays responsive.",
+    "The scoreboard shows the latest fuzz run per target with date, CPU-hours and open findings.",
+    "No limit loosened, no threshold lowered, eager loader under 17,408 B."
+   ],
+   "issue": 704
+  },
+  {
+   "tags": [
+    "Strategic"
+   ],
+   "added": "2026-11-30",
+   "status": "New",
+   "today_label": "TODAY · from the chart painter code and fixtures",
+   "today_img": "img/strategic-charts-today.png",
+   "mock_img": "img/strategic-charts-mock.png",
+   "today_detail_img": "img/strategic-charts-today-detail.png",
+   "detail_img": "img/strategic-charts-mock-detail.png",
+   "thumb_img": "img/strategic-charts-thumb.png",
+   "id": "strategic-charts",
+   "app": "Excel · Word · PowerPoint",
+   "headline": "Charts you can trust: draw every chart type Excel draws, back it with real chart fixtures, and measure it against reference renders",
+   "today_caption": "Today bar, column, line, area, pie, doughnut, scatter and radar are drawn. Bubble, stock and surface charts show the line 'charts are not drawn'; 11 of 130 chart-type entries in the fixture corpus are in that group.",
+   "mock_caption": "Mockup: bubble and stock charts drawn from the file's cached values, and a per-type table of fixtures, drawn state and match against a reference. Dashes are placeholders.",
+   "why": "Charts are the first thing a person looks at in a finance workbook or a board deck, and an empty box that says 'not drawn' reads as broken, not as a limit. Nitro's chart painter is already substantial, but its own inventory says charts were never exercised by fixtures, Word charts guess label widths, and three whole chart families are skipped. Closing that gap in order (find the chart types that really occur, draw the missing ones, measure text properly, compare to a reference) makes charts a measured strength rather than a surprise, and it feeds the same fidelity report as #641.",
+   "wins": "Users of finance and report-style files first, and the embedding developers whose previews are judged on the pages people open most. #606 lets people create charts; this bet makes sure the charts in existing files look right.",
+   "phases": [
+    {
+     "name": "M1 · Chart fixtures and gap list (3–5 days)",
+     "ships": "Add chart-bearing fixtures for every family, run them through the painter-call harness (rows X9, D4, S1 were 'not exercised by fixture'), and publish a gap list by type and by file."
+    },
+    {
+     "name": "M2 · Bubble and stock charts (1–2 weeks)",
+     "ships": "Draw bubble (area from the third series) and open-high-low-close stock charts from cached values, in Excel, Word and PowerPoint. Surface stays a labelled frame until M1 shows how common it is."
+    },
+    {
+     "name": "M3 · Real text measurement in Word charts (about 1 week)",
+     "ships": "Pass the host text measurer into Word chart painting so axis and legend labels fit the way they do in Excel, replacing the character-count estimate."
+    },
+    {
+     "name": "M4 · Reference comparison (1–2 weeks)",
+     "ships": "Add chart pages to the #641 rendering comparison and report similarity per chart type, with the worst charts shown side by side. Report only; no gate."
+    }
+   ],
+   "evidence": [
+    {
+     "text": "supported_type() accepts Bar, Column, Line, Area, Pie, Doughnut, Scatter and Radar; Bubble, Stock and Surface are unsupported and draw the text '<type> charts are not drawn'.",
+     "source": "rs/crates/nitro-xml-render/src/chart/render/chart_view.rs and svg.rs, main 73b1894"
+    },
+    {
+     "text": "37 of the 247 xlsx, docx and pptx files under fixtures/ contain chart parts. Chart-type entries across them: 46 bar, 15 line, 10 scatter, 10 bar3D, 8 radar, 8 pie3D, 7 pie, 6 bubble, 6 area3D, 5 area, 3 doughnut, 2 stock, 2 surface3D, 1 surface, 1 line3D (130 total; 11 bubble, stock or surface).",
+     "source": "count by unzipping fixtures/ and reading chart XML, 2026-11-30"
+    },
+    {
+     "text": "The painter inventory marks the xlsx chart row (X9) and the docx chart row (D4) 'not exercised by fixture', and D4 has no host measurer, so S1 falls back to a character-width estimate.",
+     "source": "docs/painters.md"
+    },
+    {
+     "text": "#606 (approved) covers inserting column, bar, line and pie charts, not drawing existing ones.",
+     "source": "issue #606"
+    },
+    {
+     "text": "#641 (approved) already plans a LibreOffice rendering comparison for docx and pptx, which M4 extends to charts.",
+     "source": "issue #641"
+    }
+   ],
+   "effort": "L",
+   "effort_note": "Multi-week: about 4–5 weeks over 4 milestones; M1 and M2 alone are about 2 weeks",
+   "risk": "Medium. Excel's bubble and stock rules (scaling, axis behavior) have many options, so the first version covers the common settings and labels the rest. Surface is deliberately deferred.",
+   "perf": "Chart drawing code must live in a lazy chunk; the eager loader stays under 17,408 B and charts-free documents pay nothing.",
+   "dod": [
+    "Every chart family in the fixture corpus is either drawn or labelled with a named reason, and the gap list is published.",
+    "Bubble and stock charts render from cached values in Excel, Word and PowerPoint with a screenshot per type.",
+    "Word chart labels use the host text measurer.",
+    "Chart similarity per type appears in the #641 report.",
+    "No threshold lowered, no known-diff added, eager loader under 17,408 B."
+   ],
+   "issue": 705
+  },
+  {
+   "tags": [
+    "Strategic"
+   ],
+   "added": "2026-11-30",
+   "status": "New",
+   "today_label": "TODAY · from docs/perf and the perf protocol",
+   "today_img": "img/strategic-xlsx-whole-workbook-today.png",
+   "mock_img": "img/strategic-xlsx-whole-workbook-mock.png",
+   "today_detail_img": "img/strategic-xlsx-whole-workbook-today-detail.png",
+   "detail_img": "img/strategic-xlsx-whole-workbook-mock-detail.png",
+   "thumb_img": "img/strategic-xlsx-whole-workbook-thumb.png",
+   "id": "strategic-xlsx-whole-workbook",
+   "app": "Excel · Developers",
+   "headline": "Big workbooks after the first screen: measure and budget switching sheets, finding, sorting and saving on a 17 MB workbook",
+   "today_caption": "Today a 17.2 MB workbook reaches first view in 48.7 ms (WASM, Node) and grows memory by 44.6 MiB, but no table covers opening another sheet, searching all sheets, sorting a big column or saving.",
+   "mock_caption": "Mockup: a perf table with one row per action people take after opening a big workbook, each with a time, a memory figure and a budget. Dashes are placeholders.",
+   "why": "Nitro's headline number is time to first view, and it is excellent: XLSX opens only the first visible sheet. But Jared's company opens very large workbooks to look around, and the next things a person does are switch sheets, search, sort and sometimes edit and save. None of those is in a perf table today, so nothing guards them and no one knows which is slowest. Measuring these actions on the XL fixture, setting budgets from the measurements and fixing the worst one turns a fast first screen into a fast session. #622 covers fetching bytes on demand and #577 adds sort and filter; this bet makes sure those features stay fast at XL size.",
+   "wins": "Embedding developers and users who open very large Excel files from shared storage in a React preview, and the maintainers, who get regression guards on the paths that matter after the first paint.",
+   "phases": [
+    {
+     "name": "M1 · Interaction benchmark rows (about 1 week)",
+     "ships": "Add browser perf rows for the XL xlsx: switch to the last sheet, Find across all sheets, sort one large column once #577 lands, and edit one cell then save. Report only, with time and memory."
+    },
+    {
+     "name": "M2 · Budgets from measurements (3–5 days)",
+     "ships": "Set a budget per row from the measured numbers (never looser than what is measured), recorded in perf/budgets.json and checked in CI."
+    },
+    {
+     "name": "M3 · Fix the slowest path (1–2 weeks)",
+     "ships": "Take the slowest row and fix it with a test first: for example a background sheet index for Find, or an incremental save that rewrites only changed sheets. Choose from the data, not in advance."
+    },
+    {
+     "name": "M4 · Publish the session numbers (2–3 days)",
+     "ships": "Add the rows to docs/perf and the scoreboard beside time to first view, with the method and the box conditions."
+    }
+   ],
+   "evidence": [
+    {
+     "text": "XL xlsx (17,156,808 B) time to first view: WASM median 48.72 ms, TS median 5,069.06 ms (N=21).",
+     "source": "docs/perf/wasm-vs-ts.md, cold open table"
+    },
+    {
+     "text": "XL xlsx peak memory growth: WASM median 44.6 MiB, TS median 1,682.7 MiB (N=7).",
+     "source": "docs/perf/wasm-vs-ts.md, peak memory table"
+    },
+    {
+     "text": "xlsx 'time to first view' uses open_first_view, which parses only the first visible sheet.",
+     "source": "docs/perf/wasm-vs-ts.md, Caveats"
+    },
+    {
+     "text": "Save latency is listed as 'not measured at M1 viewer stage'.",
+     "source": "docs/perf/wasm-vs-ts.md, Caveats"
+    },
+    {
+     "text": "The perf protocol measures first paint and per-step scroll, page-jump and slide-change latency; it has no row for sheet switch, find, sort or save.",
+     "source": "perf/README.md, protocol field table"
+    },
+    {
+     "text": "Related: #622 (open from storage, approved and building), #577 (sort and filter, draft PR #692), #542 (find and replace, approved).",
+     "source": "issues and PR list, 2026-11-30"
+    }
+   ],
+   "effort": "L",
+   "effort_note": "Multi-week: about 3–4 weeks over 4 milestones; M1 and M2 alone are about 1.5 weeks",
+   "risk": "Low to medium. Browser timings are noisy, so each row records the median of repeated runs with its spread and budgets keep a margin. M3 depends on what the numbers show, so its scope is set after M1.",
+   "perf": "M1, M2 and M4 are test, CI and docs only. M3 should reduce time or memory; any new code goes in a lazy chunk and the eager loader stays under 17,408 B.",
+   "dod": [
+    "The XL xlsx has measured browser rows for sheet switch, Find across sheets, sort and edit-then-save, with time and memory.",
+    "Each row has a budget in perf/budgets.json checked by CI, never looser than the measurement.",
+    "The slowest row is fixed with a regression test and its before and after numbers are published.",
+    "Rows appear in docs/perf and the scoreboard with method and conditions.",
+    "No threshold lowered, eager loader under 17,408 B."
+   ],
+   "issue": 706
   }
  ]
 }
