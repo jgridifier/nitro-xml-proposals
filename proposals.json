@@ -1,8 +1,12 @@
 {
  "title": "Nitro XML Enhancement Proposals 2026-11-30",
  "repo": "jgridifier/nitro-xml",
- "updated": "2026-11-30",
+ "updated": "2026-12-01",
  "editions": [
+  {
+   "date": "2026-12-01",
+   "note": "Tuesday edition: (1) Excel dropdown lists: show the ▾ on cells with a list rule, pick from it, and block values outside it with the file's own alert; today the rules are parsed but invisible and 'Pending' goes straight in (#777). (2) Paste Special (Ctrl+Alt+V): values, formulas, formatting or transposed in Excel, and Keep Text Only in Word and PowerPoint (#778). (3) File › New in every app, plus host templates and <nitro-docx new> so embedding apps never ship a blank file (#779). Audit: no new 👍 or 👎; #542, #547, #558, #559, #577, #579, #589, #606 and #614 now building in draft PRs; #618 partly shipped (PR #647, presets on main). Latest release is still v0.2.0."
+  },
   {
    "date": "2026-11-30",
    "note": "Afternoon edition, three new Strategic bets. (1) Open any file safely: published limits, a threat model and a per-open budget (#704). (2) Charts you can trust: draw bubble, stock and the other missing chart types and measure them against reference renders (#705). (3) Big workbooks after the first screen: measured budgets for switching sheets, finding, sorting and saving (#706). Audit: no vote changes since this morning; #608 is now Shipped (PR #682, on main)."
@@ -61,6 +65,87 @@
   }
  ],
  "proposals": [
+  {
+   "id": "xlsx-dropdown-lists",
+   "app": "Excel",
+   "added": "2026-12-01",
+   "status": "New",
+   "headline": "Pick from a list: dropdown arrows on validated cells, and Excel's error alert for anything else",
+   "today_img": "img/xlsx-dv-today.png",
+   "today_caption": "Today (live demo, main f998c72, a tracker whose Status column has an Excel list rule Open / In review / On hold / Closed): selecting D7 shows no arrow, Alt+↓ opens nothing, and typing 'Pending' is accepted and marked as an unsaved change. The rule is in the file but invisible and not enforced; there is no Data tab.",
+   "mock_img": "img/xlsx-dv-mock.png",
+   "mock_caption": "Mockup: the active validated cell gets Excel's ▾ button and its list (Alt+↓ opens it); typing a value outside the list raises the file's Stop alert ('Invalid status', Retry / Cancel). A Data tab holds Data Validation for making new rules. Font and Alignment groups unchanged.",
+   "today_detail_img": "img/xlsx-dv-today-detail.png",
+   "detail_img": "img/xlsx-dv-mock-detail.png",
+   "thumb_img": "img/xlsx-dv-thumb.png",
+   "why": "Dropdown lists are how business workbooks keep data clean: trackers, budgets, approval and deal sheets use them for status, region and owner columns. Excel, Google Sheets (dropdown chips), OnlyOffice and Collabora all show the arrow and block wrong values. Nitro already parses the sheet's dataValidations into its model (edit/host.rs), so files arrive with the rules; showing and enforcing them stops people typing values the template's formulas, filters and pivots don't expect.",
+   "effort": "M",
+   "effort_note": "3–4 days (▾ on the active validated cell + list popup from inline lists or a range/defined name, Alt+↓ and arrow-key pick; check on commit for list, whole/decimal, date, text length and custom formula rules; Stop / Warning / Information alerts and input messages from the file; Data tab with a Data Validation dialog (List + the common types) and Clear; one undo step each; host event on rejected entry)",
+   "risk": "Low to medium. Read-and-enforce is additive: cells without rules behave exactly as today. Rules whose source is a range on another sheet or a formula need the calc engine to evaluate them; custom-formula rules that Nitro can't evaluate fall back to 'allow' rather than block. Saved rules must round-trip byte for byte when untouched. Ribbon: one new Data tab; Home stays as is, Font and Alignment two rows.",
+   "perf": "No first-load change: validation lookup is a range check on the active cell only, and list items come from the already-parsed model. The popup and dialog live in the lazily loaded Excel editor chunk (a few KB).",
+   "dod": [
+    "Selecting a cell with a list rule shows a ▾ at its right edge; click or Alt+↓ opens the list (inline values, a range or a defined name); arrows + Enter pick; Esc closes.",
+    "Committing a value that breaks a rule (list, whole number, decimal, date, time, text length, custom) shows the file's alert: Stop blocks with Retry/Cancel, Warning and Information let it through after confirm, with the file's title and message; input messages show as a tip on selection.",
+    "Data › Data Validation creates, edits and clears List / Whole number / Decimal / Date / Text length rules for the selection; each change is one undo step.",
+    "Untouched dataValidations survive save byte for byte; new or edited rules reopen identically in Excel and LibreOffice.",
+    "Host apps get a nitro-validation event for rejected entries (cell, value, rule); Playwright tests for arrow, pick, block, warn, dialog and save round-trip; bundle-budget and all required checks green."
+   ],
+   "issue": 777
+  },
+  {
+   "id": "paste-special",
+   "app": "Excel · Word · PowerPoint",
+   "added": "2026-12-01",
+   "status": "New",
+   "headline": "Paste Special (Ctrl+Alt+V): paste just the values, the formulas, the formatting, or transposed",
+   "today_img": "img/paste-special-today.png",
+   "today_caption": "Today (live demo, main f998c72): after copying the header row A1:E1 and pressing Ctrl+Alt+V on G2, nothing happens. The Paste button has no ▾ and no options; the engine's 'Paste Special' command is registered but disabled, and its dialog is still a TODO in chrome/dialog.rs.",
+   "mock_img": "img/paste-special-mock.png",
+   "mock_caption": "Mockup: Paste becomes a split button whose ▾ opens Excel's paste gallery (Paste, Formulas, Transpose, Values, Values & format, Formatting, Paste Link, Column widths) and Paste Special… (Ctrl+Alt+V). The dialog offers Values / Formulas / Formats / Validation / Column widths, Add–Divide operations, Skip blanks and Transpose; here the header pastes down G2:G6 as plain values, with the (Ctrl) paste-options chip. In Word and PowerPoint the same ▾ offers Keep Source Formatting, Merge Formatting and Keep Text Only.",
+   "today_detail_img": "img/paste-special-today-detail.png",
+   "detail_img": "img/paste-special-mock-detail.png",
+   "thumb_img": "img/paste-special-thumb.png",
+   "why": "'Paste values' is one of the most used commands in Excel: people copy formulas or report output and need the numbers without the formulas, colours or broken references, or need a row turned into a column. Every Office-style editor (Excel, Google Sheets' Paste special, OnlyOffice, Collabora) has it, and in Word and PowerPoint 'Keep Text Only' is how people paste from the web or email without dragging in foreign styles. Nitro already has formula copy/paste and fill (PR #687); this adds the choice of what to paste.",
+   "effort": "M",
+   "effort_note": "3–4 days (split Paste button + gallery; Paste Special dialog for xlsx with All / Formulas / Values / Formats / Validation / Column widths, Add–Subtract–Multiply–Divide, Skip blanks, Transpose; (Ctrl) paste-options chip after every paste; Ctrl+Alt+V; Word/PowerPoint Keep Source / Merge / Keep Text Only for internal and HTML clipboard; one undo step each)",
+   "risk": "Medium. Transpose and operations must rewrite relative references correctly and respect merged cells; pasting formats must add styles to styles.xml without duplicating them. Keep Text Only must drop runs' formatting but keep paragraph breaks. Builds on #520/#679 paste paths, so open paste bugs (#679 repaint) should land first. Ribbon: Paste gains a ▾ only; Font and Paragraph/Alignment stay two rows.",
+   "perf": "No first-load change: gallery and dialog ship in the lazily loaded ribbon chunk (a few KB). Paste of values or formats reuses the existing clipboard snapshot; no extra parsing.",
+   "dod": [
+    "Excel: Paste ▾ shows the gallery; each option pastes as named (formulas, values, values + number format, formatting only, transpose, column widths, paste link) and is one undo step; Ctrl+Alt+V opens Paste Special with Operation, Skip blanks and Transpose.",
+    "After any paste, a (Ctrl) chip offers the same options and switches the last paste in place (Ctrl then V/T/F etc. from the keyboard).",
+    "Word and PowerPoint: Paste ▾ and the chip offer Keep Source Formatting, Merge Formatting and Keep Text Only, for Nitro's own clipboard and for HTML/plain text from other apps.",
+    "Files saved after each paste type reopen identically in Excel / Word / PowerPoint and LibreOffice; styles.xml gains no duplicate xf entries.",
+    "Playwright tests for each option and the chip in all three apps; bundle-budget and all required checks green."
+   ],
+   "issue": 778
+  },
+  {
+   "id": "new-document",
+   "app": "Developers · all apps",
+   "added": "2026-12-01",
+   "status": "New",
+   "headline": "Start from a blank file or your organisation's templates: File › New in every app, and one attribute for host apps",
+   "today_img": "img/new-doc-today.png",
+   "today_caption": "Today (live demo, main f998c72, File menu in Word): Open…, Open sample document, Save a copy and Close. There is no New, Ctrl+N does nothing, and a host app can only show a document by fetching an existing file, so 'create a new report' means shipping a blank .docx of your own. Templates (.dotx/.xltx/.potx) open as the template itself.",
+   "mock_img": "img/new-doc-mock.png",
+   "mock_caption": "Mockup: File › New with Blank document (Ctrl+N) and a 'From your organisation' row of templates the host app supplies (Memo, Quarterly report, Board paper). For developers: <nitro-docx new>, el.newDocument({ template }) and a templates option, the same for Excel and PowerPoint. A template opens as a new untitled file.",
+   "today_detail_img": "img/new-doc-today-detail.png",
+   "detail_img": "img/new-doc-mock-detail.png",
+   "thumb_img": "img/new-doc-thumb.png",
+   "why": "Starting a new document is the first thing Word, Excel, PowerPoint, Google Docs/Sheets/Slides, OnlyOffice and Collabora all offer, usually with company templates next to Blank. For a host app replacing an internal Office tool, 'new memo from our template' is a core flow, and today it needs a server-side blank file and custom plumbing. Nitro already writes valid packages for all three formats and opens templates, so generating a minimal blank package in the browser and opening a template as an untitled copy is small and makes embedding much simpler.",
+   "effort": "S",
+   "effort_note": "2–3 days (minimal valid blank docx/xlsx/pptx generated in Rust, locale-aware page size and default fonts; File › New pane with Blank + host templates; Ctrl+N; new attribute and el.newDocument({ format, template, name }); template opens untitled with content type switched to the document type; React props; nitro-new event; docs)",
+   "risk": "Low. Additive: no change to opening existing files. The blank packages must open cleanly in Office and LibreOffice (validated with the existing OOXML checks). Template → document needs the content type and app.xml template field updated, and macro templates (.dotm etc.) stay macro-free unless the host opts in. Ribbon unchanged; Font and Paragraph stay two rows.",
+   "perf": "Positive for hosts: a blank file is generated in memory (a few KB, no network fetch), so 'new' shows instantly. The New pane is a few KB in the lazy ribbon chunk; no first-load change.",
+   "dod": [
+    "File › New and Ctrl+N in Word, Excel and PowerPoint open a blank, untitled document (Normal style; Letter or A4 by locale; one sheet; one title slide) that saves as a valid file and reopens identically in Office and LibreOffice.",
+    "Hosts can pass templates (name, URL or Blob, thumbnail) to show under 'From your organisation'; picking one opens it as an untitled .docx/.xlsx/.pptx, not as the template.",
+    "<nitro-docx new>, <nitro-xlsx new>, <nitro-pptx new> and el.newDocument({ format, template, name }) work without a src; React gets the same via props; a nitro-new event reports what was created.",
+    "Save of a new document asks for or uses the host's name and fires the existing dirty/save events.",
+    "Tests: unit tests for the blank packages (OOXML validation), Playwright for File › New, Ctrl+N, template-as-untitled and the host API in all three apps; README section; bundle-budget and all required checks green."
+   ],
+   "issue": 779
+  },
   {
    "id": "xlsx-sheet-tabs",
    "app": "Excel",
@@ -419,7 +504,7 @@
     "Playwright tests cover drag, double-click AutoFit, the Format menu, hide/unhide shortcuts, undo and save round-trip; Cells stays two rows; bundle-budget and all required checks green."
    ],
    "issue": 629,
-   "status_note": "Approved 2026-11-30 (👍). Queued in the nightly backlog behind host-API priority work."
+   "status_note": "Approved 2026-11-30 (👍). Work started 2026-12-01 on a Claude lane (phase 1: header-border drag resize, size tip, double-click AutoFit); no PR yet."
   },
   {
    "id": "docx-track-changes",
@@ -526,7 +611,7 @@
     "React <NitroViewer src> preview mode plus docs for S3 presigned URLs and EFS behind nginx. Load progress / ready / cancel events work (#614).",
     "Eager loader under 17,408 B brotli. docs/perf gains a throttled-network row. All required checks green."
    ],
-   "status_note": "Building: draft PR #646 (M1: opt-in Range-request open for xlsx URLs); awaits review before merge.",
+   "status_note": "Building: draft PR #646 (M1: opt-in Range-request open for xlsx URLs).",
    "issue": 622
   },
   {
@@ -603,7 +688,7 @@
     "Typing on page 300 re-lays out only from that paragraph forward, and the docx edit perf gate stays green.",
     "Eager loader under 17,408 B brotli. All required checks green."
    ],
-   "status_note": "Building: draft PR #648 (M1: cap first-view parse for flowing documents); awaits review before merge.",
+   "status_note": "Building: draft PR #648 (M1: cap first-view parse for flowing documents).",
    "issue": 623
   },
   {
@@ -675,14 +760,14 @@
     "Host API: getPivots(), pivot.create and pivot.set-fields ops, and a nitro-pivot-change event, typed and documented.",
     "Ribbon groups stay at 2 rows or fewer. Eager loader under 17,408 B brotli. All required checks green."
    ],
-   "status_note": "Building: draft PR #656 (M1: paint PivotTables as pivots, read-only); awaits review before merge.",
+   "status_note": "Building: draft PR #656 (M1: paint PivotTables as pivots, read-only).",
    "issue": 624
   },
   {
    "id": "xlsx-conditional-format",
    "app": "Excel",
    "added": "2026-11-24",
-   "status": "Building",
+   "status": "Shipped",
    "headline": "Conditional Formatting: data bars, colour scales and highlight rules, with live preview",
    "today_img": "img/xlsx-cf-today.png",
    "today_caption": "Today (F11:F22 selected): Nitro already paints conditional formats that come in the file (the red-to-green colour scale on rows 1–10), but the Home tab has no way to add, change or remove one.",
@@ -704,7 +789,8 @@
     "Playwright tests cover each preset family, preview, undo, clear and save round-trip; Font, Alignment and Number groups stay at two rows; bundle-budget and all required checks green."
    ],
    "issue": 618,
-   "status_note": "Presets from Home > Styles landed in PR #647 (Part of #618); data bars, colour scales and live preview are still being built."
+   "status_note": "Partly shipped on main 2026-11-30 (not yet in a release): Top/Bottom, Duplicate/Unique, Data Bars, Color Scales, Icon Sets and Clear Rules. Still to do: value-based Highlight Cells Rules and New Rule dialog, hover live preview, Manage Rules; no open PR.",
+   "pr": 647
   },
   {
    "id": "pptx-align-guides",
@@ -732,7 +818,7 @@
     "Playwright tests cover each align/distribute command, snapping on and off, undo and save round-trip; Arrange stays two rows, Font and Paragraph groups at most two rows; bundle-budget and all required checks green."
    ],
    "issue": 619,
-   "status_note": "Building: draft PR #652 (Align/Distribute menu and drag smart guides); awaits review before merge."
+   "status_note": "Building: draft PR #652 (Align/Distribute menu and drag smart guides)."
   },
   {
    "id": "host-highlights",
@@ -760,7 +846,7 @@
     "Playwright tests cover all three formats, zoom, frozen panes and reload; TypeScript types and README section added; bundle-budget and all required checks green."
    ],
    "issue": 620,
-   "status_note": "Building: draft PR #643 (phase 1: highlights for xlsx cells); awaits review before merge."
+   "status_note": "Building: draft PR #643 (phase 1: highlights for xlsx cells)."
   },
   {
    "id": "xlsx-selection",
@@ -788,7 +874,7 @@
     "A size tip (for example 8R × 4C) follows the pointer while dragging; Font, Alignment and Number groups stay at two rows; bundle-budget and all required checks green."
    ],
    "issue": 612,
-   "status_note": "Building: draft PR #625 (agy/612-range-select); awaits HoP review."
+   "status_note": "Building: draft PR #625 (agy/612-range-select)."
   },
   {
    "id": "xlsx-autosum",
@@ -821,7 +907,7 @@
    "id": "host-load-events",
    "app": "Developers · all apps",
    "added": "2026-11-23",
-   "status": "New",
+   "status": "Building",
    "headline": "Let host apps show load progress, know when a big file is viewable, and cancel it",
    "today_img": "img/host-load-today.png",
    "today_caption": "Today: while a workbook opens, the host can only show an indeterminate spinner. The element fires no progress, no 'first sheet is on screen' signal and no load error event, and loadUrl cannot be cancelled.",
@@ -842,13 +928,14 @@
     "Events never fire for reload() with keepPosition unless asked, never mark the document dirty and never move focus.",
     "Browser e2e test in demo/host-api covers event order, abort mid-load and each error code on an L-tier workbook; bundle-budget and all required checks green."
    ],
-   "issue": 614
+   "issue": 614,
+   "status_note": "Approved 2026-11-30 (label). Building: draft PR #694 (load events, progress and {signal} abort)."
   },
   {
    "id": "xlsx-insert-chart",
    "app": "Excel",
    "added": "2026-11-22",
-   "status": "Approved",
+   "status": "Building",
    "headline": "Turn a selected range into a chart, from a new Insert tab",
    "today_img": "img/xlsx-chart-today.png",
    "today_caption": "Today: Excel has only File, Home and View. There is no Insert tab and no way to make a chart, so a selected range of numbers (A1:D6 here) stays a range of numbers.",
@@ -870,7 +957,7 @@
     "Playwright tests cover each type, undo, move, save round-trip and OOXML/LibreOffice validation; Font, Alignment and Number groups stay at two rows; bundle-budget and all required checks green."
    ],
    "issue": 606,
-   "status_note": "Approved 2026-11-22 (👍); label applied 2026-11-23. Queued for the nightly build. Jared's comment on range-selection responsiveness is proposed separately as #612."
+   "status_note": "Building: draft PR #691 (Insert tab + Insert Chart: column, bar, line, pie); opened since the 11-30 audit."
   },
   {
    "id": "docx-navigation",
@@ -898,7 +985,7 @@
     "Playwright tests cover open/close, click-to-jump, keyboard, empty state and focused search; Font and Paragraph stay at two rows; bundle-budget and all required checks green."
    ],
    "issue": 607,
-   "status_note": "Building: draft PR #639 (Navigation pane with Headings, Pages and Results; nightly branch feat/607-docx-navigation); awaits HoP screenshot review."
+   "status_note": "Building: draft PR #639 (Navigation pane with Headings, Pages and Results; nightly branch feat/607-docx-navigation)."
   },
   {
    "id": "pptx-slide-sorter",
@@ -954,13 +1041,13 @@
     "Playwright tests cover each border type, fill, font colour, merge/unmerge, undo and a save round-trip; bundle-budget and all required checks green; no first-load size limit raised."
    ],
    "issue": 588,
-   "status_note": "Building: draft PR #617 open (nightly 2026-11-24, branch nightly/2026-11-24-xlsx-cell-format); awaits screenshot sign-off before merge."
+   "status_note": "Building: draft PR #617 open (nightly 2026-11-24, branch nightly/2026-11-24-xlsx-cell-format)."
   },
   {
    "id": "format-painter",
    "app": "Word · Excel · PowerPoint",
    "added": "2026-11-20",
-   "status": "Approved",
+   "status": "Building",
    "headline": "Format Painter and Clear Formatting: copy a look in one click, or wipe it",
    "today_img": "img/format-painter-today.png",
    "today_caption": "Today: Home > Clipboard has Cut, Copy and Paste only. There is no Format Painter, and Home > Font has no Clear All Formatting button, so matching or resetting a look means redoing each setting by hand.",
@@ -982,7 +1069,7 @@
     "Playwright tests cover paint once, sticky paint, Esc, clear, undo and save round-trip in each app; bundle-budget and all required checks green."
    ],
    "issue": 589,
-   "status_note": "Approved 2026-11-20 (👍). Queued for the nightly build (host-API v0.2.0 shipped 2026-11-22). Label applied on the 2026-11-22 catch-up run."
+   "status_note": "Building: draft PR #688 (Format Painter and Clear All Formatting in all three apps); opened since the 11-30 audit."
   },
   {
    "id": "host-ribbon",
@@ -1010,13 +1097,13 @@
     "README host-API section documents the option, the generated command-id list and an example; bundle-budget and all required checks green."
    ],
    "issue": 590,
-   "status_note": "Building: draft PR #616 (ribbon option, execCommand, nitro-command event; host-api); awaits HoP review before merge."
+   "status_note": "Building: draft PR #616 (ribbon option, execCommand, nitro-command event; host-api)."
   },
   {
    "id": "xlsx-sort-filter",
    "app": "Excel",
    "added": "2026-11-19",
-   "status": "Approved",
+   "status": "Building",
    "headline": "Sort and Filter a spreadsheet, with AutoFilter arrows on the header row",
    "today_img": "img/xlsx-filter-today.png",
    "today_caption": "Today: there is no Data tab and no Sort or Filter command; the first row has no AutoFilter arrows, so you can't hide or sort rows from the UI.",
@@ -1038,7 +1125,7 @@
     "Playwright tests cover toggle, one value filter, sort, undo and a save round-trip; bundle-budget and all required checks green. No first-load size limit is raised; new code stays in the lazy Excel chunk."
    ],
    "issue": 577,
-   "status_note": "Approved 2026-11-20 (👍). Queued for the nightly build (host-API v0.2.0 shipped 2026-11-22)."
+   "status_note": "Building: draft PR #692 (Data tab, Sort and AutoFilter menu); opened since the 11-30 audit."
   },
   {
    "id": "docx-comments",
@@ -1072,7 +1159,7 @@
    "id": "docx-header-footer",
    "app": "Word",
    "added": "2026-11-19",
-   "status": "Approved",
+   "status": "Building",
    "headline": "Headers, footers and page numbers, like Word",
    "today_img": "img/docx-header-today.png",
    "today_caption": "Today: the Insert tab has Page Break, Tables and Picture, but no Header, Footer or Page Number, and the page's top margin is empty.",
@@ -1094,7 +1181,7 @@
     "Playwright tests cover insert header, insert page number, edit, undo and a save round-trip; bundle-budget and all required checks green. No first-load size limit is raised."
    ],
    "issue": 579,
-   "status_note": "Approved 2026-11-20 (👍). Queued for the nightly build (host-API v0.2.0 shipped 2026-11-22)."
+   "status_note": "Building: draft PR #695 (Insert › Header & Footer and page numbers); opened since the 11-30 audit."
   },
   {
    "id": "context-menu",
@@ -1128,7 +1215,7 @@
    "id": "insert-link",
    "app": "Word · PowerPoint",
    "added": "2026-11-18",
-   "status": "Approved",
+   "status": "Building",
    "headline": "Insert and edit links (Ctrl+K), with a link card on hover",
    "today_img": "img/docx-link-today.png",
    "today_caption": "Today: the Insert tab has Page Break, Tables and Picture but no Link, and Ctrl+K does nothing (the console logs \"unsupported edit op insert.link\").",
@@ -1150,13 +1237,13 @@
     "Playwright tests cover insert, edit, remove and save round-trip in Word and PowerPoint; bundle-budget and all required checks green."
    ],
    "issue": 558,
-   "status_note": "Approved 2026-11-18 (👍). Queued for the nightly build (host-API v0.2.0 shipped 2026-11-22)."
+   "status_note": "Building: draft PR #693 (Insert and edit links (Ctrl+K) with a hover card, Word); opened since the 11-30 audit."
   },
   {
    "id": "print-pdf",
    "app": "Word · Excel · PowerPoint",
    "added": "2026-11-18",
-   "status": "Approved",
+   "status": "Building",
    "headline": "Print or save as PDF (Ctrl+P) with a clean print preview",
    "today_img": "img/print-today.png",
    "today_caption": "Today: the File menu has Open, Save a copy and Close but no Print. Ctrl+P in the document does nothing (console: \"unsupported edit op file.print\"), and the browser's own Print captures the toolbar, ribbon and status bar around the page.",
@@ -1178,7 +1265,7 @@
     "Bundle-budget and all required checks green."
    ],
    "issue": 559,
-   "status_note": "Approved 2026-11-18 (👍). Queued for the nightly build (host-API v0.2.0 shipped 2026-11-22)."
+   "status_note": "Building: draft PR #690 (File › Print / Ctrl+P print view, el.print()); opened since the 11-30 audit."
   },
   {
    "id": "docx-word-count",
@@ -1205,13 +1292,13 @@
     "Clicking the count opens a keyboard-accessible Word Count box (pages, words, characters with and without spaces, paragraphs, lines); Esc or Close dismisses it.",
     "Counts match Word on notes.docx (105 words) and three corpus files; Playwright test covers count, selection and dialog; bundle-budget and all required checks green."
    ],
-   "status_note": "Building: draft PR #605 open (nightly 2026-11-21); awaits screenshot sign-off before merge."
+   "status_note": "Building: draft PR #605 open (nightly 2026-11-21)."
   },
   {
    "id": "xlsx-freeze-panes",
    "app": "Excel",
    "added": "2026-11-17",
-   "status": "Approved",
+   "status": "Building",
    "issue": 547,
    "headline": "Freeze Panes: keep header rows and label columns in view while you scroll",
    "today_img": "img/xlsx-freeze-today.png",
@@ -1232,7 +1319,7 @@
     "Undo/redo work; the saved file opens in Excel with the same freeze and no repair prompt (round-trip tests with and without an existing pane).",
     "Playwright test: Freeze Top Row, scroll 40 rows, row 1 still visible; bundle-budget and all required checks green."
    ],
-   "status_note": "Approved 2026-11-17; queued in the nightly backlog."
+   "status_note": "Building: draft PR #723 (Freeze Panes / Freeze Top Row / Freeze First Column); opened since the 11-30 audit."
   },
   {
    "id": "dx-dirty-state",
@@ -1286,7 +1373,7 @@
    ],
    "today_detail_img": "img/xlsx-status-today-detail.png",
    "thumb_img": "img/xlsx-status-thumb.png",
-   "status_note": "Building: draft PR #555 open (rebased on main 2026-11-18); awaits screenshot sign-off before merge."
+   "status_note": "Building: draft PR #555 open (rebased on main 2026-11-18)."
   },
   {
    "id": "pptx-speaker-notes",
@@ -1319,7 +1406,7 @@
    "id": "find-replace",
    "app": "Word · Excel · PowerPoint",
    "added": "2026-11-16",
-   "status": "Approved",
+   "status": "Building",
    "issue": 542,
    "headline": "Find & Replace (Ctrl+H) in the find bar, for all three apps",
    "today_img": "img/docx-replace-today.png",
@@ -1340,7 +1427,7 @@
    "thumb_img": "img/docx-replace-thumb.png",
    "today_detail_img": "img/docx-replace-today-detail.png",
    "detail_img": "img/docx-replace-mock-detail.png",
-   "status_note": "Approved; no open PR yet. Word-only WIP sits on branch nightly/2026-11-17-find-replace (unverified); Excel and PowerPoint still to do."
+   "status_note": "Building: draft PR #720 (Find and Replace across Word, Excel and PowerPoint); opened since the 11-30 audit."
   },
   {
    "tags": [
