@@ -28,7 +28,9 @@ def note(p):
     """One-line status note; Shipped proposals link the merged PR."""
     pr = p.get("pr")
     if pr:
-        return f'<p class="snote">Shipped in <a href="https://github.com/{REPO}/pull/{pr}">PR #{pr}</a>{(" · " + E(p["status_note"])) if p.get("status_note") else ""}</p>'
+        rel = p.get("release")
+        rl = f' · in <a href="https://github.com/{REPO}/releases/tag/{rel}">{E(rel)}</a>' if rel else ""
+        return f'<p class="snote">Shipped in <a href="https://github.com/{REPO}/pull/{pr}">PR #{pr}</a>{rl}{(" · " + E(p["status_note"])) if p.get("status_note") else ""}</p>'
     if p.get("status_note"):
         return f'<p class="snote">{E(p["status_note"])}</p>'
     return ""
