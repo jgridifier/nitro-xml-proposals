@@ -1,8 +1,12 @@
 {
  "title": "Nitro XML Enhancement Proposals 2026-11-30",
  "repo": "jgridifier/nitro-xml",
- "updated": "2026-12-07",
+ "updated": "2026-12-08",
  "editions": [
+  {
+   "date": "2026-12-08",
+   "note": "Tuesday edition: (1) Excel Format as Table (Ctrl+T) with banded styles, Total Row, filter buttons, auto-expand and structured references (#1145). (2) Word References tab: a table of contents from your headings, with Update Table (#1146). (3) Word content controls: show and fill template fields, and el.fields / el.setFields for host apps; today the text inside content controls is not drawn (#1147). Votes: no new 👍 or 👎. Audit: #1059 Format Cells partly shipped one day after it was proposed (PRs #1099, #1129); #1060 Name Box building (PR #1123); #705 charts building (draft #1119, slices merged); #559 Print/PDF shipped (PR #1035). v0.4.0 is released (2026-12-07): 22 shipped cards now link to it."
+  },
   {
    "date": "2026-12-07",
    "note": "Monday edition: (1) Excel Format Cells (Ctrl+1) with every number format plus Increase/Decrease Decimal; today Ctrl+1 does nothing and the Number menu has 9 presets (#1059). (2) Excel Name Box names, type-to-go and Go To (F5 / Ctrl+G), with el.goTo() for host apps (#1060). (3) Document properties and sensitivity labels: File › Info in every app and el.properties for host apps (#1061). Votes: 👍 on #777, #633, #642, #704, #705 and #706 (now approved). Audit: a lot landed since 12-01. Shipped (some partly): #540, #541, #542, #546, #547, #548, #557, #577, #588, #589, #590, #606, #607, #608, #612, #613, #614, #618, #619, #620, #623, #628, #629, #630, #684, #685 and #777. v0.3.0 is tagged (2026-12-03) with no GitHub release notes, and main carries the v0.4.0 version bump, which is not tagged yet. Building: #579, #558, #559, #622, #624, #632 and #641."
@@ -70,6 +74,87 @@
  ],
  "proposals": [
   {
+   "id": "docx-content-controls",
+   "app": "Word · Developers",
+   "added": "2026-12-08",
+   "status": "New",
+   "headline": "Fill-in fields in Word templates: show and fill content controls, and let host apps read and set them by tag",
+   "today_caption": "Today (demo build of main 9e0b0c6e, 2026-12-08, an engagement-letter template with four Word content controls: two text fields with Word's placeholder, a date picker set to December 8, 2026 and a dropdown set to New York): the labels show but the text inside all four controls is not drawn, there is no way to fill them, and the host API cannot list or set them.",
+   "mock_caption": "Mockup: content controls show as in Word, with a grey box, the title tab on focus and the placeholder in italics. Dates open a picker and dropdowns a list; Tab moves to the next field. A host app lists the fields with el.fields, fills them with el.setFields({client: …}) (shown as 'set by host'), and hears nitro-field-change. The ribbon is unchanged; Font and Paragraph stay two rows.",
+   "why": "Contracts, engagement letters, KYC forms and board templates are built from Word content controls, so the person (or the system) fills named fields rather than editing free text. Word shows and fills them; Google Docs has building blocks and OnlyOffice and Collabora support content controls/forms. For embedders this is the cleanest way to pre-fill a document from their own data (client, matter, dates) and read the answers back by tag, without string-replacing XML.",
+   "effort": "M",
+   "effort_note": "3–4 days (parse and paint inline and block content controls (rich/plain text, date, dropdown/combo, checkbox) with placeholders; focus box, title tab, Tab/Shift+Tab between fields; date picker and list; honour lock settings; el.fields, el.setFields, el.getField and nitro-field-change; React and wrapper parity; round-trip)",
+   "risk": "Medium. Today the text inside content controls is not drawn, so the first step is to render it correctly in all cases (inline, block, table cells, repeating sections kept as-is). Writes change only w:sdtContent and the showingPlaceholder flag, and keep sdtPr (tags, ids, data bindings) byte for byte. Content locks are honoured in the UI and setFields reports a typed error for locked fields. Data-bound (customXml) controls are read, and writing back to the bound part is a follow-up.",
+   "perf": "No first-load change: content controls are part of the body parse; the picker and list ship in the lazily loaded editor chunk (a few KB). setFields relays out only the paragraphs it changed.",
+   "dod": [
+    "Text, date, dropdown/combo and checkbox content controls (inline and block) render their current value or Word's placeholder, with the focus box and title tab when the caret enters them.",
+    "People can type in text fields, pick dates and list items, toggle checkboxes and move with Tab/Shift+Tab; each change is one undo step; locked controls cannot be deleted or edited.",
+    "Host API: el.fields returns {tag, title, type, value, placeholder, locked}; el.setFields({tag: value}) fills fields and returns per-field results; a nitro-field-change event fires on every change; React and the wrappers expose the same.",
+    "Saved files keep every control's properties and reopen in Word and LibreOffice with the new values; untouched documents round-trip byte for byte.",
+    "Rust tests for the content-control parts; Playwright tests for rendering, filling, locks and the host API; README section; bundle-budget and all required checks green."
+   ],
+   "issue": 1147,
+   "today_img": "img/docx-fields-today.png",
+   "mock_img": "img/docx-fields-mock.png",
+   "today_detail_img": "img/docx-fields-today-detail.png",
+   "detail_img": "img/docx-fields-mock-detail.png",
+   "thumb_img": "img/docx-fields-thumb.png"
+  },
+  {
+   "id": "docx-table-of-contents",
+   "app": "Word",
+   "added": "2026-12-08",
+   "status": "New",
+   "headline": "Insert a table of contents built from your headings, and update it in one click (References tab)",
+   "today_caption": "Today (demo build of main 9e0b0c6e, 2026-12-08, a report with Heading 1 and Heading 2 sections): the tabs are Home, Insert, Layout, Review and View; there is no References tab. Insert offers Page Break, Table commands and Picture, but nothing makes a table of contents from the headings the Navigation pane already lists.",
+   "mock_caption": "Mockup: a References tab between Layout and Review. Table of Contents ▾ inserts an automatic table from Heading 1–3 with dot leaders and page numbers. The inserted table shows Word's tab with Update Table…, and Add Text sets a paragraph's heading level. The Home tab's Font and Paragraph groups are unchanged (two rows). Page numbers in the mockup are illustrative.",
+   "why": "Reports, policies, credit memos and board papers nearly always open with a table of contents, and it has to match the headings and page numbers after every edit. Word, Google Docs (Insert › Table of contents), OnlyOffice and Collabora all generate and update one. Nitro already knows every heading (Navigation pane) and every page break (Print Layout), so the remaining work is to write the TOC field and fill it in.",
+   "effort": "M",
+   "effort_note": "3 days (References tab; Automatic 1/2 and Custom (levels 1–9, leader, show page numbers, use hyperlinks); TOC field with hyperlinked entries using the TOC 1–9 styles; Update Table (page numbers only / entire table) after layout; Add Text sets outline level; click to jump; keep existing TOC fields from Word and update them)",
+   "risk": "Low to medium. The TOC is a standard field: Nitro writes the field code plus its current result, so Word and LibreOffice can update it again. Page numbers depend on layout; they are filled after pagination settles (the progressive layout from #623), and updating never changes text outside the field. Existing TOCs from Word keep their switches. Ribbon: one new tab; Font and Paragraph unchanged.",
+   "perf": "No first-load change: the References tab ships in the lazily loaded ribbon chunk (a few KB). Building or updating the table walks the outline that the Navigation pane already keeps, and lays out only the pages from the TOC onward.",
+   "dod": [
+    "A References tab (between Layout and Review) with Table of Contents ▾ (Automatic 1, Automatic 2, Custom…), Update Table and Add Text.",
+    "Inserting a TOC at the caret lists Heading 1–3 (or the chosen levels) with dot leaders and correct page numbers after layout; entries are hyperlinks that jump to the heading.",
+    "Update Table (page numbers only or entire table) refreshes after edits as one undo step; TOCs in files from Word show and update the same way.",
+    "Saved files keep a TOC field that Word and LibreOffice update without changes; untouched documents round-trip byte for byte.",
+    "Playwright tests for insert, update after adding a heading and a page break, click-to-jump and round-trip; bundle-budget and all required checks green."
+   ],
+   "issue": 1146,
+   "today_img": "img/docx-toc-today.png",
+   "mock_img": "img/docx-toc-mock.png",
+   "today_detail_img": "img/docx-toc-today-detail.png",
+   "detail_img": "img/docx-toc-mock-detail.png",
+   "thumb_img": "img/docx-toc-thumb.png"
+  },
+  {
+   "id": "xlsx-format-as-table",
+   "app": "Excel",
+   "added": "2026-12-08",
+   "status": "New",
+   "headline": "Format as Table (Ctrl+T): banded rows, a Total Row and filter arrows in one step, with tables that grow as you type",
+   "today_caption": "Today (demo build of main 9e0b0c6e, 2026-12-08, A1:F9 of a plain sales list selected): Ctrl+T does nothing, the Insert tab has only Insert Chart, and the Home tab's Styles group has only Conditional Formatting. A list can be sorted and filtered, but it cannot be made into an Excel table with a style, a Total Row or column names.",
+   "mock_caption": "Mockup: Ctrl+T (or Home › Format as Table / Insert › Table) turns the range into SalesTable: a navy header with ▾ sort/filter buttons, banded rows and a Total Row using SUBTOTAL(109,[Q4]). A contextual Table Design tab holds the table name, Resize, Remove Duplicates, Convert to Range, the style options and a style gallery. The Home tab's Font and Alignment groups are unchanged (two rows).",
+   "why": "Tables are how most people keep lists in Excel: the style, header filters and totals come in one step, and formulas and charts follow the table as it grows. Excel (Ctrl+T), Google Sheets (Convert to table), OnlyOffice and Collabora all offer it, and workbooks from Excel often already contain table parts that people expect to keep working. Nitro already has sort and filter, conditional formats and SUBTOTAL, so this mostly writes a table part and paints its style.",
+   "effort": "M",
+   "effort_note": "3–4 days (Create Table from the selection with 'My table has headers'; table part write and round-trip; built-in style painting with header/total/banded/first/last column options; Table Design tab; auto-expand when typing next to the table; calculated columns; [@Col] and Table[Col] references in the formula engine; Convert to Range)",
+   "risk": "Medium. Table parts, autoFilter and defined names must stay consistent on save, and existing tables from Excel must round-trip unchanged when untouched. Structured references need to parse and recalculate the same as Excel; unsupported forms (for example #This Row with spills) are kept as written and flagged rather than rewritten. Ribbon: a contextual tab only while the selection is in a table, plus one button in Home › Styles; Font and Alignment stay two rows.",
+   "perf": "No first-load change: the Table Design tab and dialog ship in the lazily loaded ribbon chunk (a few KB). Painting a table style is a style lookup per visible cell; auto-expand and calculated columns touch only the table's rows.",
+   "dod": [
+    "Ctrl+T, Home › Format as Table and Insert › Table create a table from the selection (with or without a header row) as one undo step; workbooks that already contain tables show their style, header buttons and totals.",
+    "A contextual Table Design tab offers Table Name, Resize Table, Remove Duplicates, Convert to Range, Header Row, Total Row, Banded Rows, First/Last Column, Filter Button and at least 12 built-in styles.",
+    "Typing in the row below or the column beside a table extends it; a formula typed in a table column fills the whole column; the Total Row uses SUBTOTAL so filtered-out rows are excluded.",
+    "Structured references ([@Q4], SalesTable[Q1], SalesTable[#Totals]) parse, recalculate and save; saved files reopen in Excel and LibreOffice with the same table, style and formulas.",
+    "Playwright tests for create, style options, auto-expand, calculated column and Convert to Range; round-trip tests for files with existing tables; bundle-budget and all required checks green."
+   ],
+   "issue": 1145,
+   "today_img": "img/xlsx-table-today.png",
+   "mock_img": "img/xlsx-table-mock.png",
+   "today_detail_img": "img/xlsx-table-today-detail.png",
+   "detail_img": "img/xlsx-table-mock-detail.png",
+   "thumb_img": "img/xlsx-table-thumb.png"
+  },
+  {
    "id": "dx-doc-properties",
    "app": "Developers · all apps",
    "added": "2026-12-07",
@@ -100,7 +185,7 @@
    "id": "xlsx-name-box-goto",
    "app": "Excel",
    "added": "2026-12-07",
-   "status": "New",
+   "status": "Building",
    "headline": "Jump to any named range: names in the Name Box, type-to-go, and Go To (F5 / Ctrl+G)",
    "today_caption": "Today (live demo, 2026-12-07, a model whose formulas use names: SUM(Revenue), D14*(1-TaxRate)): the Name Box shows only the address. Typing 'TaxRate' + Enter leaves the selection on A1, and F5 / Ctrl+G open nothing. The file's six defined names calculate correctly, but people can't see or reach them.",
    "mock_caption": "Mockup: the Name Box gets Excel's ▾ listing every defined name with its reference; picking Revenue selects Model!B2:B13. Typing a name, an address or Sheet!ref jumps there, and typing a new name over a selection defines it. F5 / Ctrl+G opens Go To with the same list, a Reference box and Special… (blanks, constants, formulas, errors). Ribbon unchanged.",
@@ -121,13 +206,14 @@
    "mock_img": "img/xlsx-names-mock.png",
    "today_detail_img": "img/xlsx-names-today-detail.png",
    "detail_img": "img/xlsx-names-mock-detail.png",
-   "thumb_img": "img/xlsx-names-thumb.png"
+   "thumb_img": "img/xlsx-names-thumb.png",
+   "status_note": "Building: open PR #1123 (slice 1: Name Box names, type-to-go, Go To). Follow-ups in #1126 (name shown for a matching selection, Go To Special)."
   },
   {
    "id": "xlsx-format-cells",
    "app": "Excel",
    "added": "2026-12-07",
-   "status": "New",
+   "status": "Shipped",
    "headline": "Format Cells (Ctrl+1): every number format Excel has, plus Increase and Decrease Decimal",
    "today_caption": "Today (live demo, 2026-12-07, C3:E6 selected): Ctrl+1 does nothing, because the format.cells command is registered but not built. The Number format menu offers 9 fixed presets (General to Time) with no decimal places, currency symbol, negative-number style or custom code, and there are no Increase/Decrease Decimal buttons.",
    "mock_caption": "Mockup: Ctrl+1 (or Number group ▸ More Number Formats) opens Excel's Format Cells dialog. The Number tab has 12 categories, decimal places, symbol, negatives in red or (brackets), a custom code box and a live sample. Alignment, Font, Border, Fill and Protection tabs reuse the Home commands. .0→.00 / .00→.0 buttons sit in the Number group's second row. Font and Alignment groups unchanged at two rows.",
@@ -148,7 +234,9 @@
    "mock_img": "img/xlsx-fmtcells-mock.png",
    "today_detail_img": "img/xlsx-fmtcells-today-detail.png",
    "detail_img": "img/xlsx-fmtcells-mock-detail.png",
-   "thumb_img": "img/xlsx-fmtcells-thumb.png"
+   "thumb_img": "img/xlsx-fmtcells-thumb.png",
+   "status_note": "Partly shipped (built without a vote): Ctrl+1 dialog with the Number tab and Increase/Decrease Decimal (PR #1099, 2026-12-07) and Alignment, Font and Fill tabs (PR #1129, 2026-12-08) on main, after v0.4.0; Special category and Border/Protection tabs not yet in a PR.",
+   "pr": 1099
   },
   {
    "id": "xlsx-dropdown-lists",
@@ -176,8 +264,9 @@
     "Host apps get a nitro-validation event for rejected entries (cell, value, rule); Playwright tests for arrow, pick, block, warn, dialog and save round-trip; bundle-budget and all required checks green."
    ],
    "issue": 777,
-   "status_note": "Approved 2026-12-07 (👍). Partly shipped: phase 1 (▾ lists and enforcement) on main 2026-12-04, after v0.3.0; Data Validation editor in open PR #1026.",
-   "pr": 930
+   "status_note": "Approved 2026-12-07 (👍). Partly shipped: phase 1 (▾ lists and enforcement) on main 2026-12-04, in v0.4.0; Data Validation editor (PR #1026) on main 2026-12-08, after v0.4.0.",
+   "pr": 930,
+   "release": "v0.4.0"
   },
   {
    "id": "paste-special",
@@ -204,7 +293,8 @@
     "Files saved after each paste type reopen identically in Excel / Word / PowerPoint and LibreOffice; styles.xml gains no duplicate xf entries.",
     "Playwright tests for each option and the chip in all three apps; bundle-budget and all required checks green."
    ],
-   "issue": 778
+   "issue": 778,
+   "status_note": "Groundwork only: plain-text paste as one engine command (PR #1072, Part of #778) on main 2026-12-08; Paste Special itself is not yet in a PR."
   },
   {
    "id": "new-document",
@@ -259,8 +349,9 @@
     "Playwright tests for add, rename, reorder, duplicate, colour, hide/unhide, delete, undo and save round-trip; bundle-budget and all required checks green."
    ],
    "issue": 684,
-   "status_note": "On main 2026-12-03, after v0.3.0 (built from the epic lane; no vote recorded). Tab rename fix still open in #906.",
-   "pr": 888
+   "status_note": "On main 2026-12-03 (built from the epic lane; no vote recorded). Tab rename fix still open in #906.",
+   "pr": 888,
+   "release": "v0.4.0"
   },
   {
    "id": "docx-spelling",
@@ -288,8 +379,9 @@
     "Playwright tests on typed and opened text, suggestion replace, Ignore All, host checker hook and spellcheck=false; bundle-budget and all required checks green."
    ],
    "issue": 685,
-   "status_note": "Squiggles, suggestions and host hook on main 2026-12-03 (Part of #685), after v0.3.0; issue open until its test passes.",
-   "pr": 895
+   "status_note": "Squiggles, suggestions and host hook on main 2026-12-03 (Part of #685); issue open until its test passes.",
+   "pr": 895,
+   "release": "v0.4.0"
   },
   {
    "id": "ui-locale",
@@ -567,8 +659,9 @@
     "TypeScript types and a README section with an agent example; contract tests on python-docx / openpyxl / python-pptx fixtures; bundle-budget and all required checks green."
    ],
    "issue": 630,
-   "status_note": "getContent() and getRange() on main 2026-12-05, after v0.3.0.",
-   "pr": 954
+   "status_note": "getContent() and getRange() on main 2026-12-05.",
+   "pr": 954,
+   "release": "v0.4.0"
   },
   {
    "id": "xlsx-row-col-size",
@@ -596,8 +689,9 @@
     "Playwright tests cover drag, double-click AutoFit, the Format menu, hide/unhide shortcuts, undo and save round-trip; Cells stays two rows; bundle-budget and all required checks green."
    ],
    "issue": 629,
-   "status_note": "Partly shipped: drag resize + double-click AutoFit on main 2026-12-05, after v0.3.0; Format menu and hide/unhide not yet in a PR.",
-   "pr": 955
+   "status_note": "Partly shipped: drag resize + double-click AutoFit on main 2026-12-05; Format menu and hide/unhide not yet in a PR.",
+   "pr": 955,
+   "release": "v0.4.0"
   },
   {
    "id": "docx-track-changes",
@@ -625,8 +719,9 @@
     "Playwright tests cover rendering, each view, accept/reject one and all, tracked typing and save round-trip; Home ribbon unchanged (Font and Paragraph two rows); bundle-budget and all required checks green."
    ],
    "issue": 628,
-   "status_note": "Approved (label). Review tab with redlines and Accept/Reject on main 2026-12-04; revision host API in PR #957; after v0.3.0.",
-   "pr": 893
+   "status_note": "Approved (label). Review tab with redlines and Accept/Reject on main 2026-12-04; revision host API (PR #957) merged 2026-12-05; both in v0.4.0.",
+   "pr": 893,
+   "release": "v0.4.0"
   },
   {
    "id": "strategic-xlsx-stream",
@@ -783,9 +878,10 @@
     "Typing on page 300 re-lays out only from that paragraph forward, and the docx edit perf gate stays green.",
     "Eager loader under 17,408 B brotli. All required checks green."
    ],
-   "status_note": "Partly shipped: M1 (page 1 first) on main 2026-12-03, after v0.3.0; later milestones not yet in a PR.",
+   "status_note": "Partly shipped: M1 (page 1 first) on main 2026-12-03; later milestones not yet in a PR.",
    "issue": 623,
-   "pr": 875
+   "pr": 875,
+   "release": "v0.4.0"
   },
   {
    "id": "strategic-pivot",
@@ -856,7 +952,7 @@
     "Host API: getPivots(), pivot.create and pivot.set-fields ops, and a nitro-pivot-change event, typed and documented.",
     "Ribbon groups stay at 2 rows or fewer. Eager loader under 17,408 B brotli. All required checks green."
    ],
-   "status_note": "Building: draft PR #656 (M1: paint PivotTables as pivots, read-only); related open PR #1054.",
+   "status_note": "Building: draft PR #656 (M1). Read-only pivot display (pivot styles, subtotals, grand totals) landed on main 2026-12-07 via PR #1054, which is filed under #606.",
    "issue": 624
   },
   {
@@ -885,7 +981,7 @@
     "Playwright tests cover each preset family, preview, undo, clear and save round-trip; Font, Alignment and Number groups stay at two rows; bundle-budget and all required checks green."
    ],
    "issue": 618,
-   "status_note": "Presets (PR #647) and Highlight Cells Rules + New Rule (PR #862) in v0.3.0; Rules Manager (PR #1021) on main since 2026-12-06; issue open until its test passes.",
+   "status_note": "Presets (PR #647) and Highlight Cells Rules + New Rule (PR #862) in v0.3.0; Rules Manager (PR #1021, 2026-12-06) in v0.4.0; issue open until its test passes.",
    "pr": 647,
    "release": "v0.3.0"
   },
@@ -945,8 +1041,9 @@
     "Playwright tests cover all three formats, zoom, frozen panes and reload; TypeScript types and README section added; bundle-budget and all required checks green."
    ],
    "issue": 620,
-   "status_note": "Partly shipped: xlsx cell highlights (phase 1) on main 2026-12-05, after v0.3.0; Word/PowerPoint phase not yet in a PR.",
-   "pr": 643
+   "status_note": "Partly shipped: xlsx cell highlights (phase 1) on main 2026-12-05; Word/PowerPoint phase not yet in a PR.",
+   "pr": 643,
+   "release": "v0.4.0"
   },
   {
    "id": "xlsx-selection",
@@ -974,8 +1071,9 @@
     "A size tip (for example 8R × 4C) follows the pointer while dragging; Font, Alignment and Number groups stay at two rows; bundle-budget and all required checks green."
    ],
    "issue": 612,
-   "status_note": "On main 2026-12-03, after v0.3.0.",
-   "pr": 625
+   "status_note": "On main 2026-12-03.",
+   "pr": 625,
+   "release": "v0.4.0"
   },
   {
    "id": "xlsx-autosum",
@@ -1003,8 +1101,9 @@
     "Playwright tests cover the range guess (blank stop, header skip, left fallback), each function, block totals, undo and save round-trip; Font, Alignment and Number groups stay at two rows; bundle-budget and all required checks green."
    ],
    "issue": 613,
-   "status_note": "On main 2026-12-04, after v0.3.0 (built without a vote).",
-   "pr": 887
+   "status_note": "On main 2026-12-04 (built without a vote).",
+   "pr": 887,
+   "release": "v0.4.0"
   },
   {
    "id": "host-load-events",
@@ -1032,8 +1131,9 @@
     "Browser e2e test in demo/host-api covers event order, abort mid-load and each error code on an L-tier workbook; bundle-budget and all required checks green."
    ],
    "issue": 614,
-   "status_note": "On main 2026-12-03, after v0.3.0.",
-   "pr": 694
+   "status_note": "On main 2026-12-03.",
+   "pr": 694,
+   "release": "v0.4.0"
   },
   {
    "id": "xlsx-insert-chart",
@@ -1061,8 +1161,9 @@
     "Playwright tests cover each type, undo, move, save round-trip and OOXML/LibreOffice validation; Font, Alignment and Number groups stay at two rows; bundle-budget and all required checks green."
    ],
    "issue": 606,
-   "status_note": "Insert tab + Insert Chart on main 2026-12-05, after v0.3.0; chart editing (PR #984) also merged.",
-   "pr": 973
+   "status_note": "Insert tab + Insert Chart on main 2026-12-05; chart editing (PR #984) also merged.",
+   "pr": 973,
+   "release": "v0.4.0"
   },
   {
    "id": "docx-navigation",
@@ -1149,8 +1250,9 @@
     "Playwright tests cover each border type, fill, font colour, merge/unmerge, undo and a save round-trip; bundle-budget and all required checks green; no first-load size limit raised."
    ],
    "issue": 588,
-   "status_note": "On main 2026-12-04, after v0.3.0.",
-   "pr": 617
+   "status_note": "On main 2026-12-04.",
+   "pr": 617,
+   "release": "v0.4.0"
   },
   {
    "id": "format-painter",
@@ -1178,8 +1280,9 @@
     "Playwright tests cover paint once, sticky paint, Esc, clear, undo and save round-trip in each app; bundle-budget and all required checks green."
    ],
    "issue": 589,
-   "status_note": "Partly shipped: Excel and PowerPoint Format Painter on main 2026-12-06 (Part of #589), after v0.3.0; issue open.",
-   "pr": 978
+   "status_note": "Partly shipped: Excel and PowerPoint Format Painter on main 2026-12-06 (Part of #589); issue open.",
+   "pr": 978,
+   "release": "v0.4.0"
   },
   {
    "id": "host-ribbon",
@@ -1207,8 +1310,9 @@
     "README host-API section documents the option, the generated command-id list and an example; bundle-budget and all required checks green."
    ],
    "issue": 590,
-   "status_note": "On main 2026-12-04, after v0.3.0; Extension API v1 (PR #1016) builds on it.",
-   "pr": 616
+   "status_note": "On main 2026-12-04; Extension API v1 (PR #1016) builds on it.",
+   "pr": 616,
+   "release": "v0.4.0"
   },
   {
    "id": "xlsx-sort-filter",
@@ -1236,8 +1340,9 @@
     "Playwright tests cover toggle, one value filter, sort, undo and a save round-trip; bundle-budget and all required checks green. No first-load size limit is raised; new code stays in the lazy Excel chunk."
    ],
    "issue": 577,
-   "status_note": "Data tab sort, Custom Sort and AutoFilter on main 2026-12-06, after v0.3.0.",
-   "pr": 972
+   "status_note": "Data tab sort, Custom Sort and AutoFilter on main 2026-12-06.",
+   "pr": 972,
+   "release": "v0.4.0"
   },
   {
    "id": "docx-comments",
@@ -1321,8 +1426,9 @@
     "Playwright tests cover one item per app plus keyboard open; bundle-budget and all required checks green."
    ],
    "issue": 557,
-   "status_note": "Partly shipped: Excel and PowerPoint right-click / Shift+F10 menus on main 2026-12-05, after v0.3.0; Word menu not yet merged.",
-   "pr": 974
+   "status_note": "Partly shipped: Excel and PowerPoint right-click / Shift+F10 menus on main 2026-12-05; Word menu not yet merged.",
+   "pr": 974,
+   "release": "v0.4.0"
   },
   {
    "id": "insert-link",
@@ -1356,7 +1462,7 @@
    "id": "print-pdf",
    "app": "Word · Excel · PowerPoint",
    "added": "2026-11-18",
-   "status": "Building",
+   "status": "Shipped",
    "headline": "Print or save as PDF (Ctrl+P) with a clean print preview",
    "today_img": "img/print-today.png",
    "today_caption": "Today: the File menu has Open, Save a copy and Close but no Print. Ctrl+P in the document does nothing (console: \"unsupported edit op file.print\"), and the browser's own Print captures the toolbar, ribbon and status bar around the page.",
@@ -1378,7 +1484,8 @@
     "Bundle-budget and all required checks green."
    ],
    "issue": 559,
-   "status_note": "Building: draft PR #690 (File › Print / Ctrl+P, el.print()); print-accurate PDF export in open PR #1035."
+   "status_note": "File › Print, Ctrl+P, viewer.print(), Save as PDF and headless toPdf on main 2026-12-07 (PR #1035, which superseded draft #690), after v0.4.0.",
+   "pr": 1035
   },
   {
    "id": "docx-word-count",
@@ -1405,8 +1512,9 @@
     "Clicking the count opens a keyboard-accessible Word Count box (pages, words, characters with and without spaces, paragraphs, lines); Esc or Close dismisses it.",
     "Counts match Word on notes.docx (105 words) and three corpus files; Playwright test covers count, selection and dialog; bundle-budget and all required checks green."
    ],
-   "status_note": "On main 2026-12-03, after v0.3.0; issue closed as completed.",
-   "pr": 605
+   "status_note": "On main 2026-12-03; issue closed as completed.",
+   "pr": 605,
+   "release": "v0.4.0"
   },
   {
    "id": "xlsx-freeze-panes",
@@ -1433,8 +1541,9 @@
     "Undo/redo work; the saved file opens in Excel with the same freeze and no repair prompt (round-trip tests with and without an existing pane).",
     "Playwright test: Freeze Top Row, scroll 40 rows, row 1 still visible; bundle-budget and all required checks green."
    ],
-   "status_note": "On main 2026-12-05 with fix PR #990, after v0.3.0.",
-   "pr": 971
+   "status_note": "On main 2026-12-05 with fix PR #990.",
+   "pr": 971,
+   "release": "v0.4.0"
   },
   {
    "id": "dx-dirty-state",
@@ -1461,8 +1570,9 @@
     "Nitro's own ribbon indicator uses the same signal (the save-and-hash probe is removed); the demo's leave warning still works.",
     "Tests for all three formats (edit → dirty, undo → clean, save → clean) plus the consumer-smoke example; bundle-budget and all required checks green."
    ],
-   "status_note": "el.dirty + nitro-change shipped in v0.2.0; React onDirtyChange on main 2026-12-04, after v0.3.0.",
-   "pr": 621
+   "status_note": "el.dirty + nitro-change shipped in v0.2.0; React onDirtyChange on main 2026-12-04.",
+   "pr": 621,
+   "release": "v0.4.0"
   },
   {
    "id": "xlsx-status-sum",
@@ -1518,8 +1628,9 @@
    "thumb_img": "img/pptx-notes-thumb.png",
    "today_detail_img": "img/pptx-notes-today-detail.png",
    "detail_img": "img/pptx-notes-mock-detail.png",
-   "status_note": "Notes pane and notes writer on main 2026-12-04, after v0.3.0.",
-   "pr": 927
+   "status_note": "Notes pane and notes writer on main 2026-12-04.",
+   "pr": 927,
+   "release": "v0.4.0"
   },
   {
    "id": "find-replace",
@@ -1546,8 +1657,9 @@
    "thumb_img": "img/docx-replace-thumb.png",
    "today_detail_img": "img/docx-replace-today-detail.png",
    "detail_img": "img/docx-replace-mock-detail.png",
-   "status_note": "Partly shipped: Find & Replace for Excel and PowerPoint on main 2026-12-06 (Part of #542), after v0.3.0; issue open.",
-   "pr": 976
+   "status_note": "Partly shipped: Find & Replace for Excel and PowerPoint on main 2026-12-06 (Part of #542); issue open.",
+   "pr": 976,
+   "release": "v0.4.0"
   },
   {
    "tags": [
@@ -1858,7 +1970,7 @@
     "Strategic"
    ],
    "added": "2026-11-30",
-   "status": "Approved",
+   "status": "Building",
    "today_label": "TODAY · from the chart painter code and fixtures",
    "today_img": "img/strategic-charts-today.png",
    "mock_img": "img/strategic-charts-mock.png",
@@ -1924,7 +2036,7 @@
     "No threshold lowered, no known-diff added, eager loader under 17,408 B."
    ],
    "issue": 705,
-   "status_note": "Approved 2026-12-07 (👍). Queued behind host-API priority work."
+   "status_note": "Approved 2026-12-07 (👍). Building: draft PR #1119. Partly shipped: reports of undrawn chart elements and plot groups (PRs #1115, #1124) and value-axis number formats (PR #1120) on main 2026-12-08."
   },
   {
    "tags": [
