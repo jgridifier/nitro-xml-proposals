@@ -1,8 +1,12 @@
 {
  "title": "Nitro XML Enhancement Proposals 2026-11-30",
  "repo": "jgridifier/nitro-xml",
- "updated": "2026-12-08",
+ "updated": "2026-12-12",
  "editions": [
+  {
+   "date": "2026-12-12",
+   "note": "2026-12-12 edition: shared files in OneDrive (#698), with Excel merge built in PR #1352."
+  },
   {
    "date": "2026-12-08",
    "note": "Tuesday edition: (1) Excel Format as Table (Ctrl+T) with banded styles, Total Row, filter buttons, auto-expand and structured references (#1145). (2) Word References tab: a table of contents from your headings, with Update Table (#1146). (3) Word content controls: show and fill template fields, and el.fields / el.setFields for host apps; today the text inside content controls is not drawn (#1147). Votes: no new 👍 or 👎. Audit: #1059 Format Cells partly shipped one day after it was proposed (PRs #1099, #1129); #1060 Name Box building (PR #1123); #705 charts building (draft #1119, slices merged); #559 Print/PDF shipped (PR #1035). v0.4.0 is released (2026-12-07): 22 shipped cards now link to it."
@@ -2114,6 +2118,98 @@
    ],
    "issue": 706,
    "status_note": "Approved 2026-12-07 (👍). Queued behind host-API priority work."
+  },
+  {
+   "tags": [
+    "Strategic"
+   ],
+   "added": "2026-12-12",
+   "status": "New",
+   "today_label": "TODAY · from the host API and issue #698",
+   "today_img": "img/strategic-shared-files-today.png",
+   "mock_img": "img/strategic-shared-files-mock.png",
+   "today_detail_img": "img/strategic-shared-files-today-detail.png",
+   "detail_img": "img/strategic-shared-files-mock-detail.png",
+   "thumb_img": "img/strategic-shared-files-thumb.png",
+   "id": "strategic-shared-files",
+   "app": "Excel · Word · PowerPoint · Developers",
+   "headline": "Shared files in OneDrive: you, an agent and a colleague in Excel edit one file, and nobody's work is lost",
+   "today_caption": "Today a host whose save finds a newer copy in OneDrive or SharePoint can only overwrite the other person's work or drop its own. save() returns bytes and nothing compares them with the newer copy.",
+   "mock_caption": "Mockup: after a failed save, the host calls mergeXlsx with the copy it opened, its own copy and the newer one, saves the result, and shows only the cells both sides changed. Values are examples.",
+   "why": "Jared's corporate scenario is one file in OneDrive edited by a person in our app, an agent in our app and a colleague in Excel. Microsoft keeps live co-authoring for its own apps: a third-party web editor can't join that session (the WOPI and CSPP programs are for storage hosts, not outside editors), and changes reach other apps through Microsoft Graph, where a save with If-Match fails with 412 when someone else saved first. So the realistic path is save, detect, merge, retry. The line: the host app owns sign-in, Graph calls, storing the ETag, retries, webhooks and locks; Nitro owns everything about the file: a three-way merge with a conflict report, ids that survive a save, and an ordered list of edits. Step one is already in PR #1352: mergeXlsx(base, mine, theirs) returns their copy with our edits applied, aligns rows and columns so edits follow their row when the other side inserted rows, and lists real clashes with all three values. This complements live co-editing (#642): that card relays edits between Nitro sessions, this one handles everyone else who saves the same file.",
+   "wins": "Teams like Jared's that keep documents in OneDrive or SharePoint and add an agent that edits through Graph. People stop losing edits when a colleague saves from Excel, agents can save without locking people out, and the host app needs only a short retry loop.",
+   "phases": [
+    {
+     "name": "M1 · Excel merge (shipped in PR #1352)",
+     "ships": "mergeXlsx in the loader, WASM and Python: cell values, formulas and formatting, rows and columns inserted or deleted on either side, sheet renames and deletes, a JSON report of conflicts and of changes it does not carry yet."
+    },
+    {
+     "name": "M2 · Save loop helpers (about 1 week)",
+     "ships": "open(bytes, {etag}) keeps the opened copy as the merge base; a nitro-conflict event when the host reports a 412; a documented Graph example (If-Match, 412, fetch newer copy, merge, retry). Host API, so it opens as a draft. Also carry merged cells, column widths, names and validations, the most common items now listed as not merged."
+    },
+    {
+     "name": "M3 · Word and PowerPoint merge (about 2–3 weeks)",
+     "ships": "Paragraph-level merge for Word keyed on w14:paraId, shape-level for PowerPoint keyed on slide id and shape id. Clashes inside one paragraph come back as tracked changes, the way Word shows a failed upload."
+    },
+    {
+     "name": "M4 · Ids that survive and an edit list (about 1–2 weeks)",
+     "ships": "Stable ids for cells, paragraphs and shapes that a save keeps, and an ordered, serialisable list of edits (#698 item 3) that agents and audit logs can read. This is the same op format live co-editing (#642) needs, built once."
+    }
+   ],
+   "evidence": [
+    {
+     "text": "Graph upload sessions take If-Match; on an eTag or cTag mismatch the upload fails with 412 Precondition Failed.",
+     "source": "https://learn.microsoft.com/en-us/graph/api/driveitem-createuploadsession"
+    },
+    {
+     "text": "A driveItem has eTag (changes with metadata or content) and cTag (changes only with content).",
+     "source": "https://learn.microsoft.com/en-us/graph/api/resources/driveitem"
+    },
+    {
+     "text": "Graph lists earlier versions of a file and returns the content of any version, so a host can fetch the base it opened.",
+     "source": "https://learn.microsoft.com/en-us/graph/api/driveitem-list-versions"
+    },
+    {
+     "text": "Change notifications usually arrive within a minute but can take hours; delta catches up.",
+     "source": "https://learn.microsoft.com/en-us/graph/change-notifications-overview"
+    },
+    {
+     "text": "Microsoft's own co-authoring sync (MS-FSSHTTP) uses coauthoring locks and partial uploads between Office apps and SharePoint.",
+     "source": "https://learn.microsoft.com/en-us/openspecs/sharepoint_protocols/ms-fsshttp/6d078cbe-2651-43a0-b460-685ac3f14c45"
+    },
+    {
+     "text": "When Word can't upload, it shows Resolve Conflict and keeps the other edits as Recovered Conflicts shown as tracked changes.",
+     "source": "https://support.microsoft.com/en-gb/word/troubleshoot-common-coauthoring-errors"
+    },
+    {
+     "text": "Cloud Storage Partner Program WOPI is for storage hosts that use Microsoft's web apps as the editor, not for outside editors on SharePoint Online.",
+     "source": "Microsoft Cloud Storage Partner Program docs on learn.microsoft.com (Office for the web overview)"
+    },
+    {
+     "text": "ONLYOFFICE and Collabora merge through their own document servers (document key, callbacks, WOPI timestamp check returning 409).",
+     "source": "https://api.onlyoffice.com/editors/coedit and https://sdk.collaboraonline.com/docs/advanced_integration.html"
+    },
+    {
+     "text": "Word paragraphs carry w14:paraId, unique per part, which can key a paragraph merge.",
+     "source": "[MS-DOCX] Word extensions to Office Open XML, w14:paraId (Microsoft Open Specifications)"
+    },
+    {
+     "text": "Merge timing in PR #1352: a 100,000-cell sheet with rows inserted on the other side merges in 0.54 s (release build); six real Excel-made workbooks merge with no false conflicts.",
+     "source": "rs/crates/nitro-xml-xlsx/tests/merge3.rs, 2026-12-12"
+    }
+   ],
+   "effort": "L",
+   "effort_note": "About 5–7 weeks over 4 milestones; M1 is done, M2 is about 1 week",
+   "risk": "Medium. Merge can only report what it understands, so every change it can't carry is listed in the report rather than dropped silently. Word text inside one paragraph is the hard case and falls back to tracked changes.",
+   "perf": "Merge runs only when a save finds a newer copy, in a lazy chunk; the eager loader stays under 17,408 B. 0.54 s for 100k cells today, measured before any tuning.",
+   "dod": [
+    "A host can open from OneDrive, save with If-Match, and on 412 merge and retry with the documented example, with no lost edits in a test that edits from both sides.",
+    "mergeXlsx, mergeDocx and mergePptx return a report that lists every clash and every change not carried over.",
+    "Ids for cells, paragraphs and shapes survive a save, and the edit list replays into a fresh session.",
+    "Eager loader under 17,408 B. All required checks green."
+   ],
+   "issue": 698,
+   "status_note": "Excel merge built (PR #1352). Questions for Jared below the card in the issue."
   }
  ]
 }
