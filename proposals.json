@@ -1,8 +1,12 @@
 {
  "title": "Nitro XML Enhancement Proposals 2026-11-30",
  "repo": "jgridifier/nitro-xml",
- "updated": "2026-12-12",
+ "updated": "2026-12-14",
  "editions": [
+  {
+   "date": "2026-12-14",
+   "note": "2026-12-14 edition: instant open (#1399): first paint without a chunk waterfall, editing on without freezing long decks, and a setup guide for app builders and their agents, all in PR #1400."
+  },
   {
    "date": "2026-12-12",
    "note": "2026-12-12 edition: shared files in OneDrive (#698), with Excel merge built in PR #1352."
@@ -2210,6 +2214,78 @@
    ],
    "issue": 698,
    "status_note": "Excel merge built (PR #1352). Questions for Jared below the card in the issue."
+  },
+  {
+   "tags": [
+    "Strategic"
+   ],
+   "added": "2026-12-14",
+   "status": "Building",
+   "today_label": "TODAY · measured on main, 2026-12-14",
+   "today_img": "img/strategic-instant-open-today.png",
+   "mock_img": "img/strategic-instant-open-mock.png",
+   "today_detail_img": "img/strategic-instant-open-today-detail.png",
+   "detail_img": "img/strategic-instant-open-mock-detail.png",
+   "thumb_img": "img/strategic-instant-open-thumb.png",
+   "id": "strategic-instant-open",
+   "app": "PowerPoint · Word · Excel · Developers",
+   "headline": "Instant open: the slide is up at once, editing is ready while you look, and app builders get a setup that keeps it that way",
+   "today_caption": "Today the first slide shows quickly, then a long deck stops answering while editing is switched on in one go: 0.8 s at 1,000 slides, 5.5 s at 4,000. Over a network the interface pieces also load one at a time before the first paint.",
+   "mock_caption": "Mockup: the slide paints first, the interface arrives in parallel, and editing turns on in 8 ms slices (nearest slides first) while the person reads. A click or a key finishes the warm-up at once. The app starts the engine at app start and prefetches files on hover.",
+   "why": "Jared's ask: people should feel the app is so fast that desktop PowerPoint, which also opens quickly, seems slow. Raw speed is the speed thread's job (#1356); this card is about when each step happens. Measuring every stage from bytes to editable showed two things the person feels: the app stops answering right after the first slide while a long deck is parsed for editing, and over a network the element fetched up to 26 interface pieces one after another before painting. Both are fixed in PR #1400. The rest of the gap is in how apps set the package up (an extra main-thread engine, loading after the app's own UI, no cache headers on the engine), so the card ships a guide for developers and the coding agents that build their apps.",
+   "wins": "Everyone who opens a long deck or works over a slow network, and every team building an app on nitro-xml. The first slide is usable at once, the deck keeps scrolling while editing gets ready, and an app built with the guide never makes people wait on work it could have done before the click.",
+   "phases": [
+    {
+     "name": "M1 · First paint without a waterfall (in PR #1400)",
+     "ships": "Every interface piece is requested at once, starting while the worker opens the file; the order they attach in is unchanged. A browser timing table (first paint, ribbon, all loaded, editable, at 0 and 40 ms per request) runs for main and the PR in the perf job."
+    },
+    {
+     "name": "M2 · Editing on without freezing (in PR #1400)",
+     "ships": "PowerPoint editing turns on in 8 ms slices, the slide on screen and its neighbours first; any click, key or edit finishes it at once. Longest freeze 768 ms → 12 ms at 1,000 slides, 5,545 ms → 47 ms at 4,000 (Node)."
+    },
+    {
+     "name": "M3 · Setup guide for apps and agents (in PR #1400)",
+     "ships": "docs/fast-loading.md: preload at app start, skip initCore for element-only apps, load in the same tick as mount, server headers for the engine, which events to wait for, read-only previews, hover prefetch, a checklist agents tick."
+    },
+    {
+     "name": "M4 · Next (about 1–2 weeks)",
+     "ships": "The same slices for Word (0.2 s at 500 pages) and Excel (0.4 s at 1 million cells); a viewer that prepares the next slides while you read; a readyState property and a short-lived cache of a parsed file so reopening it is instant."
+    }
+   ],
+   "evidence": [
+    {
+     "text": "Switching on editing parses every remaining slide; native split for a 4,000-slide deck: open 32 ms, parse the rest 1.63 s, build the editor 46 ms.",
+     "source": "nitro-xml-pptx native timing, 2026-12-14"
+    },
+    {
+     "text": "Longest freeze before and after slicing (Node, unoptimized engine): 50 slides 11 → 10 ms, 1,000 slides 768 → 12 ms, 4,000 slides 5,545 → 47 ms.",
+     "source": "PR #1400, 2026-12-14"
+    },
+    {
+     "text": "Before PR #1400 the element awaited each interface chunk in turn: 26 for an editable workbook, 8 for PowerPoint, 7 for Word.",
+     "source": "packages/nitro-xml/loader/lazy/ha.js on main, 2026-12-14"
+    },
+    {
+     "text": "Browsers compile WebAssembly while it downloads only when it is served as application/wasm (WebAssembly.compileStreaming).",
+     "source": "https://developer.mozilla.org/en-US/docs/WebAssembly/Reference/JavaScript_interface/compileStreaming_static"
+    },
+    {
+     "text": "Engine compile 33 ms and instantiate 3 ms in Node on the build machine; opening a 4,000-slide deck to its first slide takes 68 ms.",
+     "source": "perf/stages Node measurements, 2026-12-14"
+    }
+   ],
+   "effort": "M",
+   "effort_note": "M1–M3 done in PR #1400; M4 about 1–2 weeks",
+   "risk": "Low. The slices end in the same editor as one go (tested slide by slide), and anything the person does during the warm-up finishes it at once, so nothing waits longer than before.",
+   "perf": "No eager loader growth: the warm-up runs in a lazy worker chunk and through an existing engine call, so the eager loader stays at 17,402 / 17,408 B.",
+   "dod": [
+    "First slide, page or sheet paints with every interface piece requested in parallel; the perf job's table shows main vs PR at 0 and 40 ms per request.",
+    "No freeze over 50 ms after first paint on a 4,000-slide deck.",
+    "Word and Excel switch editing on in slices too.",
+    "docs/fast-loading.md linked from both READMEs. Eager loader under 17,408 B. All required checks green."
+   ],
+   "issue": 1399,
+   "status_note": "Building: M1–M3 in PR #1400 (auto-merge on). M4 next."
   }
  ]
 }
