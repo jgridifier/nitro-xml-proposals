@@ -1,8 +1,12 @@
 {
  "title": "Nitro XML Enhancement Proposals 2026-11-30",
  "repo": "jgridifier/nitro-xml",
- "updated": "2026-12-14",
+ "updated": "2026-12-17",
  "editions": [
+  {
+   "date": "2026-12-17",
+   "note": "2026-12-17 edition: PowerPoint parity, equations you can insert and type (#1441) and SmartArt you can insert and edit (#1442)."
+  },
   {
    "date": "2026-12-14",
    "note": "2026-12-14 edition: instant open (#1399): first paint without a chunk waterfall, editing on without freezing long decks, and a setup guide for app builders and their agents, all in PR #1400."
@@ -2286,6 +2290,124 @@
    ],
    "issue": 1399,
    "status_note": "Building: M1–M3 in PR #1400 (auto-merge on). M4 next."
+  },
+  {
+   "id": "eq-equations",
+   "app": "PowerPoint · Word · Agents",
+   "added": "2026-12-17",
+   "status": "New",
+   "tags": [
+    "Strategic"
+   ],
+   "headline": "Equations you can insert and type: Insert > Equation in PowerPoint and Word, typed the way Office takes it",
+   "today_label": "TODAY · drawn from main, 2026-12-17",
+   "today_caption": "Today an equation that came in the file paints in PowerPoint and Word, but neither app can insert one or change it: Insert has no Equation button, and the equation's text is not editable.",
+   "mock_caption": "Mockup (drawn, not a screenshot): Insert > Equation adds an equation box; you type x=(-b±√(b^2-4ac))/2a and it builds up as you type. The Equation tab has the common symbols and structures. Agents send the same linear text.",
+   "why": "Equations are one of the Insert buttons a deck builder expects that nitro-xml still lacks after the PowerPoint parity work on #1434 (Chart, Icons, Symbol, Video, Audio and WordArt are now built). Paint is already there for both formats, so the missing piece is an engine that turns the linear text people type (Office's own format, close to UnicodeMath) into Office Math (OMML) and back. Word needs the same engine, so it is one piece of work for two formats, and it gives agents a simple way to write an equation: plain text in, a real Office equation out.",
+   "wins": "Anyone building a technical, finance or teaching deck or document, and agents that write them. An equation typed here opens as a real equation in desktop PowerPoint and Word, and one from Office can be changed here.",
+   "effort": "M",
+   "effort_note": "About 1–2 weeks across the three milestones",
+   "risk": "Medium. The linear format is large; the first milestone covers fractions, scripts, radicals, n-ary operators, brackets, matrices, accents and the \\name symbol list, and anything it can't read stays as typed text instead of a wrong equation. Round trip tests compare with equations saved by desktop Office.",
+   "perf": "No eager loader growth: the Equation tab and its galleries are a lazy chunk; the parser runs in the engine.",
+   "phases": [
+    {
+     "name": "M1 · Linear text to OMML and back",
+     "ships": "A shared Rust engine: the linear format (a/b, x^2, x_i, √(…), ∑_(i=1)^n, ∫, (…), ■(…) matrices, \\alpha and the rest) into OMML, OMML back into linear text, tested against equations saved by desktop Office."
+    },
+    {
+     "name": "M2 · PowerPoint",
+     "ships": "Insert > Equation (blank and the built-in gallery: quadratic formula, area of a circle, binomial theorem and the rest), an Equation tab with Symbols and Structures, and editing an existing equation as linear text. Agent command insert.equation {linear}."
+    },
+    {
+     "name": "M3 · Word",
+     "ships": "The same at the caret, inline or on its own line, with the same tab and command."
+    }
+   ],
+   "evidence": [
+    {
+     "source": "rs/crates/nitro-xml-pptx/src/inline_equation.rs and nitro-xml-docx/src/equation.rs on main, 2026-12-17",
+     "text": "Both formats read and paint equations from the file; neither has a command that creates or changes one."
+    },
+    {
+     "source": "Issue #1434 (PowerPoint parity audit)",
+     "text": "Equation is listed with Chart, Icons, SmartArt, Video/Audio, Symbol and WordArt as missing from Insert; the others are built in this round."
+    },
+    {
+     "source": "Unicode Technical Note #28 (UnicodeMath)",
+     "text": "Office's linear format follows UnicodeMath, a documented plain-text notation, so the engine has a written grammar to follow."
+    }
+   ],
+   "dod": [
+    "Insert > Equation in PowerPoint and Word adds an equation that desktop PowerPoint and Word open as an equation.",
+    "Typing linear text builds it up as you type; an existing equation can be changed as linear text.",
+    "insert.equation documented in docs/COMMANDS.md with an example for agents.",
+    "Round trip tests against Office-saved equations; eager loader unchanged; all required checks green."
+   ],
+   "issue": 1441,
+   "today_img": "img/eq-equations-today.png",
+   "mock_img": "img/eq-equations-mock.png",
+   "today_detail_img": "img/eq-equations-today-detail.png",
+   "detail_img": "img/eq-equations-mock-detail.png",
+   "thumb_img": "img/eq-equations-mock-thumb.png"
+  },
+  {
+   "id": "pptx-smartart",
+   "app": "PowerPoint · Agents",
+   "added": "2026-12-17",
+   "status": "New",
+   "tags": [
+    "Strategic"
+   ],
+   "headline": "SmartArt you can insert and edit: a gallery, a Text Pane, and layouts that resize as you type",
+   "today_label": "TODAY · drawn from main, 2026-12-17",
+   "today_caption": "Today SmartArt that came in the file paints from the drawing PowerPoint saved with it, but Insert has no SmartArt, and nitro-xml has no SmartArt layout of its own to move or resize the shapes when the text changes.",
+   "mock_caption": "Mockup (drawn, not a screenshot): Insert > SmartArt opens the layout gallery; the Text Pane beside the diagram has one line per shape, Tab makes a sub-point, and the layout resizes as you type. It saves as SmartArt that desktop PowerPoint reads.",
+   "why": "SmartArt is the last Insert button on #1434 that needs a new engine. Process steps, lists, cycles and org charts are in most business decks, and today the only way to get one is to make it in desktop PowerPoint. SmartArt is saved as data (the text tree) plus a layout definition plus a drawing PowerPoint caches; nitro-xml paints the cached drawing, so to add or change SmartArt it needs its own layout for the common layouts, which then writes that drawing.",
+   "wins": "Deck builders who use process, list, cycle and org-chart slides, and agents, which can send a text outline and get a real diagram back.",
+   "effort": "L",
+   "effort_note": "About 2–3 weeks across the three milestones",
+   "risk": "Medium. Desktop PowerPoint redoes the layout from the data when it opens the file, so a small difference in our layout shows only here; each layout is checked against PowerPoint's own drawing for the same text. Layouts not covered keep today's behaviour.",
+   "perf": "No eager loader growth: the gallery, Text Pane and SmartArt Design tab are a lazy chunk; layout runs in the engine.",
+   "phases": [
+    {
+     "name": "M1 · Layout engine for six layouts",
+     "ships": "Basic Block List, Vertical Bullet List, Basic Process, Basic Cycle, Organization Chart and Basic Venn laid out from the data tree, written as the drawing part; text edits on existing SmartArt in these layouts move and resize the shapes."
+    },
+    {
+     "name": "M2 · Insert and the Text Pane",
+     "ships": "Insert > SmartArt gallery, a Text Pane (Enter adds, Tab demotes, Shift+Tab promotes) and agent commands insert.smartart {layout, items} and smartart.text."
+    },
+    {
+     "name": "M3 · SmartArt Design",
+     "ships": "Change Layout among the six, Change Colors, SmartArt Styles, Add Shape, Promote/Demote, Right to Left and Convert to Shapes."
+    }
+   ],
+   "evidence": [
+    {
+     "source": "rs/crates/nitro-xml-pptx/src/render/smartart.rs on main, 2026-12-17",
+     "text": "SmartArt is painted from the drawing part PowerPoint caches in the file; full layout is noted there as a follow-up."
+    },
+    {
+     "source": "Issue #1434 (PowerPoint parity audit)",
+     "text": "SmartArt is listed as missing from Insert; Chart, Icons, Video/Audio, Symbol and WordArt are built in this round."
+    },
+    {
+     "source": "ECMA-376 Part 1, section 21.4 (DrawingML Diagrams)",
+     "text": "A diagram is four parts (data, layout definition, colours, style) plus the drawing cache, so one we write can be opened and edited as SmartArt in desktop PowerPoint."
+    }
+   ],
+   "dod": [
+    "Insert > SmartArt adds each of the six layouts; desktop PowerPoint opens them as SmartArt with the same text.",
+    "Typing in the Text Pane or on a shape relays out the diagram as one undo step.",
+    "insert.smartart and smartart.text documented in docs/COMMANDS.md with examples for agents.",
+    "Each layout compared with PowerPoint's own drawing for the same text; eager loader unchanged; all required checks green."
+   ],
+   "issue": 1442,
+   "today_img": "img/pptx-smartart-today.png",
+   "mock_img": "img/pptx-smartart-mock.png",
+   "today_detail_img": "img/pptx-smartart-today-detail.png",
+   "detail_img": "img/pptx-smartart-mock-detail.png",
+   "thumb_img": "img/pptx-smartart-mock-thumb.png"
   }
  ]
 }
